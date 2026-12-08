@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Xunit;
 using Clipwave.Core.Capture;
 
@@ -18,7 +17,7 @@ public class FfmpegToolTests
 
         using var dir = new TestDirectory();
         var video = dir.Sub("source.mp4");
-        await GenerateAsync(tool, video);
+        await TestVideo.GenerateAsync(tool, video);
 
         var info = await tool.ProbeAsync(video);
         Assert.InRange(info.Duration.TotalSeconds, 1.8, 2.5);
@@ -61,31 +60,5 @@ public class FfmpegToolTests
         Assert.Equal(1080, info.Height);
         Assert.Equal("h264", info.VideoCodec);
         Assert.True(info.HasAudio);
-    }
-
-    private static async Task GenerateAsync(FfmpegTool tool, string path)
-    {
-        var startInfo = new ProcessStartInfo(tool.FfmpegPath)
-        {
-            RedirectStandardError = true,
-            RedirectStandardOutput = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        foreach (var argument in new[]
-                 {
-                     "-hide_banner", "-y",
-                     "-f", "lavfi", "-i", "testsrc=duration=2:size=320x240:rate=30",
-                     "-f", "lavfi", "-i", "sine=duration=2",
-                     "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", path
-                 })
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-
-        using var process = Process.Start(startInfo)!;
-        var stderr = await process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        Assert.True(process.ExitCode == 0, stderr);
     }
 }

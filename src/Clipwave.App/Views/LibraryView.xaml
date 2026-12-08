@@ -2,75 +2,622 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:Clipwave.App.Controls">
-    <Grid Margin="28,24,28,28">
+
+    <UserControl.Resources>
+        <Style x:Key="ChipStyle" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource SurfaceRaisedBrush}" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Padding" Value="7,3" />
+            <Setter Property="Margin" Value="0,0,5,5" />
+        </Style>
+
+        <Style x:Key="ChipTextStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+        </Style>
+
+        <Style x:Key="MetaLabelStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="MetaValueStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="28,24,28,24">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <StackPanel>
+        <!-- header -->
+        <StackPanel Grid.Row="0">
             <TextBlock Text="Biblioteca" Style="{StaticResource H1Text}" />
-            <TextBlock Text="{Binding ResultLabel}" Style="{StaticResource BodyMutedText}" Margin="0,4,0,0" />
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <TextBlock Text="{Binding ResultLabel}" Style="{StaticResource BodyMutedText}" />
+                <TextBlock Text="•" Foreground="{StaticResource MutedBrush}" Margin="8,0" FontSize="12" />
+                <TextBlock Text="clique para abrir o player e o editor"
+                           Style="{StaticResource BodyMutedText}" />
+            </StackPanel>
         </StackPanel>
 
+        <!-- filters -->
         <Grid Grid.Row="1" Margin="0,18,0,14">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="320" />
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBox Style="{StaticResource SearchBoxStyle}"
+
+            <TextBox Grid.Column="0"
+                     Style="{StaticResource SearchBoxStyle}"
                      AutomationProperties.Name="Buscar clipes"
-                     Tag="Buscar por título, jogo ou tag..."
+                     Tag="Buscar por título ou jogo..."
                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="14,0,0,0" VerticalAlignment="Center">
-                <controls:ToggleSwitch AutomationProperties.Name="Só favoritos" IsChecked="{Binding FavoritesOnly}" VerticalAlignment="Center" />
-                <TextBlock Text="Só favoritos" Style="{StaticResource BodyMutedText}" Margin="8,0,0,0" VerticalAlignment="Center" />
-            </StackPanel>
-            <Button Grid.Column="2"
-                    HorizontalAlignment="Right"
-                    Style="{StaticResource GhostButton}"
-                    Command="{Binding ReloadCommand}"
-                    Content="Atualizar" />
+
+            <ComboBox Grid.Column="1"
+                      Style="{StaticResource ComboBoxStyle}"
+                      AutomationProperties.Name="Filtrar por jogo"
+                      ItemsSource="{Binding Games}"
+                      SelectedItem="{Binding SelectedGame}"
+                      MinWidth="170"
+                      Margin="10,0,0,0" />
+
+            <ComboBox Grid.Column="2"
+                      Style="{StaticResource ComboBoxStyle}"
+                      AutomationProperties.Name="Ordenar clipes"
+                      ItemsSource="{Binding SortOptions}"
+                      SelectedItem="{Binding SelectedSort}"
+                      DisplayMemberPath="Label"
+                      MinWidth="140"
+                      Margin="10,0,0,0" />
+
+            <ListBox Grid.Row="1"
+                     Grid.ColumnSpan="3"
+                     Style="{StaticResource SegmentedListStyle}"
+                     AutomationProperties.Name="Filtros rápidos"
+                     ItemsSource="{Binding QuickFilters}"
+                     SelectedItem="{Binding SelectedQuickFilter}"
+                     DisplayMemberPath="Label"
+                     Margin="0,10,0,0"
+                     HorizontalAlignment="Left" />
         </Grid>
 
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-            <Grid>
-                <ItemsControl ItemsSource="{Binding Clips}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <controls:ClipCard ClipItem="{Binding}"
-                                               Margin="0,0,0,8"
-                                               OpenCommand="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                               ToggleFavoriteCommand="{Binding DataContext.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                               DeleteCommand="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+        <!-- library + details -->
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
 
-                <Border Style="{StaticResource CardStyle}"
-                        Margin="0,0,0,8"
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <ListBox x:Name="ClipList"
+                         Grid.Row="0"
+                         Style="{StaticResource LibraryListStyle}"
+                         AutomationProperties.Name="Clipes da biblioteca"
+                         ItemsSource="{Binding Clips}"
+                         SelectedItem="{Binding SelectedClip, Mode=TwoWay}">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Width="252"
+                                    Margin="0,0,12,12"
+                                    CornerRadius="16"
+                                    Background="{StaticResource SurfaceBrush}"
+                                    BorderThickness="1"
+                                    ToolTip="{Binding Title}">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+                                        <Style.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="BorderBrush" Value="{StaticResource VioletBrush}" />
+                                            </Trigger>
+                                            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                <Setter Property="BorderBrush" Value="{StaticResource CyanBrush}" />
+                                                <Setter Property="Background" Value="{StaticResource SurfaceRaisedBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <Border.ContextMenu>
+                                    <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                        <MenuItem Header="Abrir" Command="{Binding Library.OpenCommand}" CommandParameter="{Binding}" />
+                                        <MenuItem Header="Favoritar" Command="{Binding Library.ToggleFavoriteCommand}" CommandParameter="{Binding}" />
+                                        <MenuItem Header="Renomear" Command="{Binding Library.RenameCommand}" CommandParameter="{Binding}" />
+                                        <Separator />
+                                        <MenuItem Header="Mostrar na pasta" Command="{Binding Library.RevealCommand}" CommandParameter="{Binding}" />
+                                        <MenuItem Header="Copiar caminho" Command="{Binding Library.CopyPathCommand}" CommandParameter="{Binding}" />
+                                        <Separator />
+                                        <MenuItem Header="Excluir" Command="{Binding Library.DeleteCommand}" CommandParameter="{Binding}" />
+                                    </ContextMenu>
+                                </Border.ContextMenu>
+
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="140" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <!-- cover -->
+                                    <Border Grid.Row="0" CornerRadius="15,15,0,0" ClipToBounds="True">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                <GradientStop Color="#FF151B3A" Offset="0" />
+                                                <GradientStop Color="#FF101F33" Offset="0.55" />
+                                                <GradientStop Color="#FF231A44" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                        <Grid>
+                                            <Path Data="{StaticResource IconWave}"
+                                                  Fill="{StaticResource AccentGradient}"
+                                                  Width="46"
+                                                  Height="30"
+                                                  Stretch="Uniform"
+                                                  Opacity="0.35"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center" />
+                                            <Image Source="{Binding Thumbnail}"
+                                                   Stretch="UniformToFill"
+                                                   RenderOptions.BitmapScalingMode="HighQuality" />
+
+                                            <Border VerticalAlignment="Bottom" Height="58">
+                                                <Border.Background>
+                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                        <GradientStop Color="#00000000" Offset="0" />
+                                                        <GradientStop Color="#B3000000" Offset="1" />
+                                                    </LinearGradientBrush>
+                                                </Border.Background>
+                                            </Border>
+
+                                            <Border HorizontalAlignment="Left"
+                                                    VerticalAlignment="Top"
+                                                    Margin="10"
+                                                    Background="#CC08090F"
+                                                    CornerRadius="7"
+                                                    Padding="7,3">
+                                                <TextBlock x:Name="TriggerText"
+                                                           Text="{Binding TriggerLabel}"
+                                                           FontSize="10"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource MutedBrush}" />
+                                            </Border>
+
+                                            <Border HorizontalAlignment="Right"
+                                                    VerticalAlignment="Bottom"
+                                                    Margin="10"
+                                                    Background="#CC08090F"
+                                                    CornerRadius="6"
+                                                    Padding="6,2">
+                                                <TextBlock Text="{Binding DurationLabel}"
+                                                           FontFamily="{StaticResource MonoFont}"
+                                                           FontSize="10.5"
+                                                           Foreground="{StaticResource TextBrush}" />
+                                            </Border>
+
+                                            <controls:IconButton Icon="{StaticResource IconStar}"
+                                                                 AutomationProperties.Name="Favoritar clipe"
+                                                                 ToolTip="{Binding FavoriteTooltip}"
+                                                                 HorizontalAlignment="Right"
+                                                                 VerticalAlignment="Top"
+                                                                 Margin="6"
+                                                                 Command="{Binding Library.ToggleFavoriteCommand}"
+                                                                 CommandParameter="{Binding}">
+                                                <controls:IconButton.Style>
+                                                    <Style TargetType="{x:Type controls:IconButton}" BasedOn="{StaticResource IconButtonStyle}">
+                                                        <Setter Property="Width" Value="28" />
+                                                        <Setter Property="Height" Value="28" />
+                                                        <Setter Property="Background" Value="#9908090F" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                                                <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </controls:IconButton.Style>
+                                            </controls:IconButton>
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- info -->
+                                    <StackPanel Grid.Row="1" Margin="12,10,12,11">
+                                        <TextBlock Text="{Binding Title}"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <Grid Margin="0,6,0,0">
+                                            <TextBlock Text="{Binding GameLabel}"
+                                                       FontSize="11.5"
+                                                       Foreground="{StaticResource MutedBrush}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       MaxWidth="150"
+                                                       HorizontalAlignment="Left" />
+                                            <TextBlock Text="{Binding SizeLabel}"
+                                                       FontSize="11"
+                                                       Foreground="{StaticResource MutedBrush}"
+                                                       HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <TextBlock Text="{Binding DateLabel}"
+                                                   FontSize="11"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   Margin="0,3,0,0" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Meta.Trigger}" Value="AutoAudio">
+                                    <Setter TargetName="TriggerText" Property="Foreground" Value="{StaticResource CyanBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Meta.Trigger}" Value="AutoScene">
+                                    <Setter TargetName="TriggerText" Property="Foreground" Value="{StaticResource CyanBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Meta.Trigger}" Value="AutoEvent">
+                                    <Setter TargetName="TriggerText" Property="Foreground" Value="{StaticResource VioletBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <!-- empty state -->
+                <Border Grid.Row="0"
+                        Style="{StaticResource CardStyle}"
+                        Margin="0,0,12,0"
+                        VerticalAlignment="Top"
                         Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
-                    <StackPanel HorizontalAlignment="Center" Margin="0,26">
+                    <StackPanel HorizontalAlignment="Center" Margin="0,40">
                         <Path Data="{StaticResource IconLibrary}"
                               Fill="{StaticResource MutedBrush}"
-                              Width="30"
-                              Height="30"
+                              Width="34"
+                              Height="34"
                               Stretch="Uniform"
                               HorizontalAlignment="Center"
                               Opacity="0.7" />
-                        <TextBlock Text="Nada por aqui"
+                        <TextBlock Text="Nenhum clipe encontrado"
                                    Style="{StaticResource H3Text}"
                                    HorizontalAlignment="Center"
-                                   Margin="0,12,0,0" />
-                        <TextBlock Text="Salve um clipe ou ajuste os filtros de busca."
+                                   Margin="0,14,0,0" />
+                        <TextBlock Text="Salve um clipe na captura ou ajuste os filtros."
                                    Style="{StaticResource BodyMutedText}"
                                    HorizontalAlignment="Center"
                                    Margin="0,4,0,0" />
+                        <Button Style="{StaticResource GhostButton}"
+                                Content="Limpar filtros"
+                                Command="{Binding ClearFiltersCommand}"
+                                HorizontalAlignment="Center"
+                                Margin="0,16,0,0" />
                     </StackPanel>
                 </Border>
+
+                <!-- footer -->
+                <Grid Grid.Row="1" Margin="0,4,12,0">
+                    <TextBlock Text="Carregando..."
+                               Style="{StaticResource CaptionText}"
+                               VerticalAlignment="Center"
+                               Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Style="{StaticResource GhostButton}"
+                            Content="Carregar mais"
+                            Command="{Binding LoadMoreCommand}"
+                            HorizontalAlignment="Center"
+                            Visibility="{Binding HasMore, Converter={StaticResource BoolToVisibility}}" />
+                </Grid>
             </Grid>
-        </ScrollViewer>
+
+            <!-- details / player / trim editor -->
+            <Border Grid.Column="1"
+                    Width="390"
+                    Margin="16,0,0,0"
+                    Style="{StaticResource CardStyle}"
+                    Padding="16"
+                    Visibility="{Binding SelectedClip, Converter={StaticResource NullToVisibility}}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0">
+                        <Grid>
+                            <TextBlock Text="DETALHES DO CLIPE" Style="{StaticResource OverlineText}" VerticalAlignment="Center" />
+                            <controls:IconButton Icon="{StaticResource IconClose}"
+                                                 AutomationProperties.Name="Fechar detalhes"
+                                                 ToolTip="Fechar"
+                                                 HorizontalAlignment="Right"
+                                                 Command="{Binding CloseDetailsCommand}" />
+                        </Grid>
+
+                        <Border Margin="0,8,0,0"
+                                CornerRadius="12"
+                                Background="#FF05060A"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1"
+                                ClipToBounds="True">
+                            <Grid>
+                                <MediaElement x:Name="Player"
+                                              Height="170"
+                                              Stretch="Uniform"
+                                              LoadedBehavior="Manual"
+                                              UnloadedBehavior="Manual"
+                                              ScrubbingEnabled="True"
+                                              Volume="0.8"
+                                              Source="{Binding MediaUri}"
+                                              MediaOpened="Player_MediaOpened"
+                                              MediaEnded="Player_MediaEnded"
+                                              MediaFailed="Player_MediaFailed" />
+                                <TextBlock x:Name="PlayerMessage"
+                                           Foreground="{StaticResource MutedBrush}"
+                                           FontSize="12"
+                                           TextAlignment="Center"
+                                           TextWrapping="Wrap"
+                                           VerticalAlignment="Center"
+                                           HorizontalAlignment="Center"
+                                           Margin="18"
+                                           IsHitTestVisible="False" />
+                            </Grid>
+                        </Border>
+
+                        <Slider x:Name="SeekSlider"
+                                Margin="0,8,0,0"
+                                Minimum="0"
+                                Maximum="1"
+                                IsMoveToPointEnabled="True"
+                                ValueChanged="SeekSlider_ValueChanged" />
+
+                        <Grid Margin="0,2,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="76" />
+                            </Grid.ColumnDefinitions>
+
+                            <controls:IconButton x:Name="PlayButton"
+                                                 Grid.Column="0"
+                                                 Icon="{StaticResource IconPlay}"
+                                                 AutomationProperties.Name="Reproduzir ou pausar"
+                                                 ToolTip="Play / pause"
+                                                 Click="PlayPause_Click" />
+
+                            <TextBlock x:Name="PositionText"
+                                       Grid.Column="1"
+                                       Style="{StaticResource MetaLabelStyle}"
+                                       Text="0:00 / 0:00"
+                                       Margin="6,0,0,0" />
+
+                            <controls:IconButton x:Name="MuteButton"
+                                                 Grid.Column="3"
+                                                 Icon="{StaticResource IconVolume}"
+                                                 AutomationProperties.Name="Silenciar"
+                                                 ToolTip="Mudo"
+                                                 Click="Mute_Click" />
+
+                            <Slider x:Name="VolumeSlider"
+                                    Grid.Column="5"
+                                    Minimum="0"
+                                    Maximum="1"
+                                    Value="0.8"
+                                    VerticalAlignment="Center"
+                                    ValueChanged="VolumeSlider_ValueChanged" />
+                        </Grid>
+                    </StackPanel>
+
+                    <ScrollViewer Grid.Row="1" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <!-- title -->
+                            <TextBox Style="{StaticResource SearchBoxStyle}"
+                                     AutomationProperties.Name="Título do clipe"
+                                     ToolTip="Enter salva • Esc desfaz"
+                                     Text="{Binding TitleDraft, UpdateSourceTrigger=PropertyChanged}"
+                                     FontWeight="SemiBold">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Enter" Command="{Binding SaveTitleCommand}" />
+                                    <KeyBinding Key="Escape" Command="{Binding RevertTitleCommand}" />
+                                </TextBox.InputBindings>
+                            </TextBox>
+
+                            <!-- metadata -->
+                            <WrapPanel Margin="0,8,0,0">
+                                <Border Style="{StaticResource ChipStyle}">
+                                    <TextBlock Style="{StaticResource ChipTextStyle}"
+                                               Text="{Binding SelectedClip.GameLabel, StringFormat=Jogo · {0}}" />
+                                </Border>
+                                <Border Style="{StaticResource ChipStyle}">
+                                    <TextBlock Style="{StaticResource ChipTextStyle}"
+                                               Text="{Binding SelectedClip.TriggerLabel, StringFormat=Trigger · {0}}" />
+                                </Border>
+                                <Border Style="{StaticResource ChipStyle}">
+                                    <TextBlock Style="{StaticResource ChipTextStyle}"
+                                               Text="{Binding SelectedClip.SizeLabel, StringFormat=Tamanho · {0}}" />
+                                </Border>
+                                <Border Style="{StaticResource ChipStyle}">
+                                    <TextBlock Style="{StaticResource ChipTextStyle}"
+                                               Text="{Binding SelectedClip.AbsoluteDateLabel, StringFormat=Data · {0}}" />
+                                </Border>
+                                <Border Style="{StaticResource ChipStyle}">
+                                    <TextBlock Style="{StaticResource ChipTextStyle}"
+                                               Text="{Binding ResolutionLabel, StringFormat=Resolução · {0}}" />
+                                </Border>
+                            </WrapPanel>
+
+                            <!-- trim editor -->
+                            <Border Margin="0,10,0,0"
+                                    Padding="12,10"
+                                    CornerRadius="12"
+                                    Background="{StaticResource BgBrush}"
+                                    BorderBrush="{StaticResource BorderBrush}"
+                                    BorderThickness="1">
+                                <StackPanel>
+                                    <Grid>
+                                        <TextBlock Text="EDITOR DE CORTE" Style="{StaticResource OverlineText}" />
+                                        <TextBlock Text="{Binding TrimRangeLabel, StringFormat=Corte de {0}}"
+                                                   Style="{StaticResource CaptionText}"
+                                                   Foreground="{StaticResource CyanBrush}"
+                                                   HorizontalAlignment="Right" />
+                                    </Grid>
+
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Início" Style="{StaticResource MetaLabelStyle}" />
+                                        <Slider x:Name="TrimStartSlider"
+                                                Grid.Column="1"
+                                                Minimum="0"
+                                                Maximum="{Binding DurationSeconds}"
+                                                Value="{Binding TrimStart, Mode=TwoWay}"
+                                                IsMoveToPointEnabled="True"
+                                                Margin="10,0" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding TrimStartLabel}"
+                                                   Style="{StaticResource MetaValueStyle}"
+                                                   FontFamily="{StaticResource MonoFont}" />
+                                    </Grid>
+
+                                    <Grid Margin="0,4,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Fim" Style="{StaticResource MetaLabelStyle}" />
+                                        <Slider x:Name="TrimEndSlider"
+                                                Grid.Column="1"
+                                                Minimum="0"
+                                                Maximum="{Binding DurationSeconds}"
+                                                Value="{Binding TrimEnd, Mode=TwoWay}"
+                                                IsMoveToPointEnabled="True"
+                                                Margin="10,0" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding TrimEndLabel}"
+                                                   Style="{StaticResource MetaValueStyle}"
+                                                   FontFamily="{StaticResource MonoFont}" />
+                                    </Grid>
+
+                                    <UniformGrid Columns="2" Margin="0,6,0,0">
+                                        <Button Style="{StaticResource PrimaryButton}"
+                                                Content="Salvar corte"
+                                                ToolTip="Salva o corte como um novo clipe; o original nunca é alterado."
+                                                Command="{Binding SaveTrimAsNewCommand}"
+                                                IsEnabled="{Binding CanTrim}"
+                                                Padding="10,8"
+                                                FontSize="12"
+                                                Margin="0,0,4,0" />
+                                        <Button Style="{StaticResource GhostButton}"
+                                                Command="{Binding ReplaceOriginalCommand}"
+                                                IsEnabled="{Binding CanTrim}"
+                                                ToolTip="Substitui o arquivo original pelo corte; o restante do vídeo é perdido."
+                                                Foreground="{StaticResource CoralBrush}"
+                                                BorderBrush="{StaticResource CoralBorderBrush}"
+                                                Background="{StaticResource CoralSoftBrush}"
+                                                Padding="10,8"
+                                                FontSize="12"
+                                                Margin="4,0,0,0">
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                <Path Data="{StaticResource IconWarning}"
+                                                      Fill="{StaticResource CoralBrush}"
+                                                      Width="11"
+                                                      Height="11"
+                                                      Stretch="Uniform"
+                                                      VerticalAlignment="Center" />
+                                                <TextBlock Text="Substituir" Margin="6,0,0,0" />
+                                            </StackPanel>
+                                        </Button>
+                                    </UniformGrid>
+
+                                    <StackPanel Margin="0,8,0,0"
+                                                Visibility="{Binding IsProcessing, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="{Binding ProcessingLabel}"
+                                                   Style="{StaticResource CaptionText}"
+                                                   Foreground="{StaticResource AmberBrush}" />
+                                        <Border Height="4"
+                                                CornerRadius="2"
+                                                Background="{StaticResource AccentGradient}"
+                                                Margin="0,6,0,0">
+                                            <Border.Triggers>
+                                                <EventTrigger RoutedEvent="Loaded">
+                                                    <BeginStoryboard>
+                                                        <Storyboard RepeatBehavior="Forever">
+                                                            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                             From="0.35"
+                                                                             To="1"
+                                                                             Duration="0:0:0.7"
+                                                                             AutoReverse="True" />
+                                                        </Storyboard>
+                                                    </BeginStoryboard>
+                                                </EventTrigger>
+                                            </Border.Triggers>
+                                        </Border>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- actions -->
+                            <UniformGrid Columns="4" Margin="0,10,0,0">
+                                <Button Style="{StaticResource GhostButton}"
+                                        Content="Exportar"
+                                        ToolTip="Exportar MP4"
+                                        Command="{Binding ExportCommand}"
+                                        IsEnabled="{Binding CanTrim}"
+                                        Padding="6,8"
+                                        FontSize="11.5"
+                                        Margin="0,0,3,0" />
+                                <Button Style="{StaticResource GhostButton}"
+                                        Content="Pasta"
+                                        ToolTip="Mostrar na pasta"
+                                        Command="{Binding RevealCommand}"
+                                        Padding="6,8"
+                                        FontSize="11.5"
+                                        Margin="3,0,3,0" />
+                                <Button Style="{StaticResource GhostButton}"
+                                        Content="Copiar"
+                                        ToolTip="Copiar caminho"
+                                        Command="{Binding CopyPathCommand}"
+                                        Padding="6,8"
+                                        FontSize="11.5"
+                                        Margin="3,0,3,0" />
+                                <Button Style="{StaticResource GhostButton}"
+                                        Content="Excluir"
+                                        Command="{Binding DeleteCommand}"
+                                        Foreground="{StaticResource CoralBrush}"
+                                        BorderBrush="{StaticResource CoralBorderBrush}"
+                                        Background="{StaticResource CoralSoftBrush}"
+                                        Padding="6,8"
+                                        FontSize="11.5"
+                                        Margin="3,0,0,0" />
+                            </UniformGrid>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </UserControl>

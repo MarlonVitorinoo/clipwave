@@ -19,9 +19,10 @@ A fundação nativa está de pé: shell WPF com tema próprio, navegação MVVM,
 - [x] Captura de tela e áudio com seleção de fonte (Windows Graphics Capture + Media Foundation)
 - [x] Replay buffer com atalho global
 - [x] Auto-clip por eventos de jogo (API local na porta 47100) e por pico de áudio
-- [x] Biblioteca de clipes com índice, filtros e busca
-- [ ] Editor leve: trim, crop, velocidade e export
-- [ ] Compartilhamento local (abrir pasta, copiar link do arquivo)
+- [x] Biblioteca de clipes com índice, filtros, busca e thumbnails reais geradas por ffmpeg
+- [x] Editor leve: player embutido, trim (salvar corte como novo clipe ou substituir o original) e export MP4
+- [x] Compartilhamento local (abrir pasta, copiar caminho do arquivo)
+- [ ] Editor completo: crop, velocidade, texto e overlay de webcam
 
 Detalhes de prioridade em [docs/ROADMAP.md](docs/ROADMAP.md).
 

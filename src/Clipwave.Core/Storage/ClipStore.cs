@@ -149,6 +149,13 @@ public sealed class ClipStore : IClipStore
                 items = items.Where(clip => clip.Favorite == filter.Favorite.Value);
             }
 
+            if (filter.Automatic is not null)
+            {
+                items = filter.Automatic.Value
+                    ? items.Where(clip => clip.Trigger != ClipTrigger.Manual)
+                    : items.Where(clip => clip.Trigger == ClipTrigger.Manual);
+            }
+
             if (filter.Trigger is not null)
             {
                 items = items.Where(clip => clip.Trigger == filter.Trigger.Value);
@@ -186,6 +193,20 @@ public sealed class ClipStore : IClipStore
     {
         var clip = Get(id);
         return clip is null ? null : Path.Combine(_options.ClipsDir, clip.FileName);
+    }
+
+    public IReadOnlyList<string> ListGames()
+    {
+        lock (_gate)
+        {
+            return _index
+                .Select(clip => clip.Game)
+                .Where(game => !string.IsNullOrWhiteSpace(game))
+                .Select(game => game!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(game => game, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
     }
 
     public ClipMeta Update(string id, ClipUpdate patch)
@@ -232,6 +253,48 @@ public sealed class ClipStore : IClipStore
             if (patch.ThumbnailFile is not null)
             {
                 clip.ThumbnailFile = patch.ThumbnailFile;
+            }
+
+            Persist();
+        }
+
+        Changed?.Invoke();
+        return clip;
+    }
+
+    public async Task<ClipMeta> ReplaceMediaAsync(string id, Stream content, double? durationSec = null, CancellationToken cancellationToken = default)
+    {
+        ClipMeta clip;
+        lock (_gate)
+        {
+            clip = _index.FirstOrDefault(c => c.Id == id) ?? throw new InvalidOperationException($"clip not found: {id}");
+        }
+
+        var filePath = Path.Combine(_options.ClipsDir, clip.FileName);
+        var partPath = filePath + ".part";
+        long size;
+        try
+        {
+            await using (var part = new FileStream(partPath, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024, useAsync: true))
+            {
+                await content.CopyToAsync(part, cancellationToken).ConfigureAwait(false);
+                size = part.Length;
+            }
+
+            File.Move(partPath, filePath, overwrite: true);
+        }
+        catch
+        {
+            TryDelete(partPath);
+            throw;
+        }
+
+        lock (_gate)
+        {
+            clip.SizeBytes = size;
+            if (durationSec is not null)
+            {
+                clip.DurationSec = durationSec;
             }
 
             Persist();

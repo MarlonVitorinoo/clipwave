@@ -35,6 +35,10 @@ public sealed class ClipFilter
 
     public string? Game { get; init; }
     public bool? Favorite { get; init; }
+
+    /// <summary>True keeps only auto-triggered clips, false only manual ones.</summary>
+    public bool? Automatic { get; init; }
+
     public ClipTrigger? Trigger { get; init; }
     public string? Tag { get; init; }
     public ClipSort Sort { get; init; } = ClipSort.Newest;

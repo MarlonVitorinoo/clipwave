@@ -26,6 +26,8 @@ public partial class CaptureCoordinator : ObservableObject, IDisposable
     private readonly AppState _state;
     private readonly NotificationService _notifications;
     private readonly AppLogger _logger;
+    private readonly IFfmpegTool _ffmpeg;
+    private readonly ThumbnailService _thumbnails;
     private readonly SemaphoreSlim _saveGate = new(1, 1);
 
     private bool _initialized;
@@ -43,7 +45,9 @@ public partial class CaptureCoordinator : ObservableObject, IDisposable
         ISettingsStore settings,
         AppState state,
         NotificationService notifications,
-        AppLogger logger)
+        AppLogger logger,
+        IFfmpegTool ffmpeg,
+        ThumbnailService thumbnails)
     {
         _capture = capture;
         _catalog = catalog;
@@ -56,6 +60,8 @@ public partial class CaptureCoordinator : ObservableObject, IDisposable
         _state = state;
         _notifications = notifications;
         _logger = logger;
+        _ffmpeg = ffmpeg;
+        _thumbnails = thumbnails;
     }
 
     [ObservableProperty]
@@ -198,6 +204,7 @@ public partial class CaptureCoordinator : ObservableObject, IDisposable
             var window = TimeSpan.FromSeconds(Math.Max(5, _settings.Current.Replay.BufferSeconds));
             var path = await _capture.SaveReplay(window, trigger, game, eventType).ConfigureAwait(false);
 
+            var duration = await TryProbeDurationAsync(path).ConfigureAwait(false);
             ClipMeta meta;
             await using (var content = File.OpenRead(path))
             {
@@ -206,9 +213,13 @@ public partial class CaptureCoordinator : ObservableObject, IDisposable
                     Game = game,
                     Trigger = trigger,
                     EventType = eventType,
+                    DurationSec = duration,
                     SourceName = SelectedSource?.Name
                 }, content).ConfigureAwait(false);
             }
+
+            // The clip is already in the library at this point: a thumbnail failure is only a warning.
+            await _thumbnails.GenerateAsync(meta).ConfigureAwait(false);
 
             try
             {
@@ -282,6 +293,24 @@ public partial class CaptureCoordinator : ObservableObject, IDisposable
         _state.IsBufferActive = running;
         _state.IsRecording = running;
     });
+
+    private async Task<double?> TryProbeDurationAsync(string path)
+    {
+        if (!_ffmpeg.IsAvailable)
+        {
+            return null;
+        }
+
+        try
+        {
+            return (await _ffmpeg.ProbeAsync(path).ConfigureAwait(false)).Duration.TotalSeconds;
+        }
+        catch (Exception error)
+        {
+            _logger.Warn($"probe after save failed: {error.Message}");
+            return null;
+        }
+    }
 
     private void OnCaptureError(string message) => OnUi(() =>
         _notifications.Notify($"Captura: {message}", ToastKind.Error));

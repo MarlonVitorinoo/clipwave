@@ -7,8 +7,8 @@
 - [ ] Salvamento manual de clipe
 - [ ] API local de eventos (porta 47100) e auto-clip básico
 - [x] Biblioteca de clipes com índice, filtros e busca
-- [ ] Thumbnails e metadados de mídia (Media Foundation)
-- [ ] Editor mínimo: trim e export
+- [x] Thumbnails e metadados de mídia (ffmpeg)
+- [x] Editor mínimo: player, trim e export
 - [ ] Instalador Windows (MSIX ou WiX)
 
 ## Fundação (concluída)

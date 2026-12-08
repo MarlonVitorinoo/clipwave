@@ -92,6 +92,11 @@ public partial class App : Application
         // Capture engine (Core): replay buffer, event API, hotkeys, audio meter, ffmpeg.
         services.AddSingleton<CaptureSourceCatalog>();
         services.AddSingleton<IFfmpegTool>(_ => new FfmpegTool());
+        services.AddSingleton(sp => new ThumbnailService(
+            sp.GetRequiredService<IFfmpegTool>(),
+            sp.GetRequiredService<IClipStore>(),
+            paths.Thumbnails,
+            sp.GetRequiredService<AppLogger>()));
         services.AddSingleton<ICaptureService>(sp => new CaptureService(
             sp.GetRequiredService<IFfmpegTool>(),
             paths.Buffer,

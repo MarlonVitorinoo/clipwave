@@ -151,4 +151,68 @@ public sealed class ClipStoreTests : IDisposable
         Assert.Equal(Path.Combine(store.ClipsDirectory, clip.FileName), store.GetFilePath(clip.Id));
         Assert.Null(store.GetFilePath("missing"));
     }
+
+    [Fact]
+    public async Task ListGames_ReturnsDistinctSortedNonEmptyGames()
+    {
+        var store = NewStore();
+        await Add(store, "Valorant");
+        await Add(store, "valorant");
+        await Add(store, "Minecraft");
+        await Add(store, "");
+
+        Assert.Equal(new[] { "Minecraft", "Valorant" }, store.ListGames());
+    }
+
+    [Fact]
+    public async Task AutomaticFilter_SplitsManualAndAutoTriggers()
+    {
+        var store = NewStore();
+        await Add(store, "A", trigger: ClipTrigger.Manual);
+        await Add(store, "B", trigger: ClipTrigger.AutoAudio);
+        await Add(store, "C", trigger: ClipTrigger.AutoEvent);
+
+        Assert.Equal(2, store.List(new ClipFilter { Automatic = true }).Total);
+        Assert.Equal(1, store.List(new ClipFilter { Automatic = false }).Total);
+    }
+
+    [Fact]
+    public async Task ThumbnailUpdate_Persists()
+    {
+        var store = NewStore();
+        var clip = await Add(store, "Valorant");
+
+        store.Update(clip.Id, new ClipUpdate { ThumbnailFile = "cover.jpg" });
+
+        Assert.Equal("cover.jpg", NewStore().Get(clip.Id)!.ThumbnailFile);
+    }
+
+    [Fact]
+    public async Task ReplaceMedia_SwapsFileAndMetadata()
+    {
+        var store = NewStore();
+        var clip = await Add(store, "Valorant", "old", duration: 5);
+
+        var replaced = await store.ReplaceMediaAsync(
+            clip.Id,
+            new MemoryStream(Encoding.UTF8.GetBytes("new-content")),
+            durationSec: 12);
+
+        Assert.Equal("new-content", await File.ReadAllTextAsync(Path.Combine(store.ClipsDirectory, clip.FileName)));
+        Assert.Equal(12, replaced.DurationSec);
+        Assert.Equal(11, replaced.SizeBytes);
+
+        var reloaded = NewStore().Get(clip.Id)!;
+        Assert.Equal(12, reloaded.DurationSec);
+        Assert.Equal(11, reloaded.SizeBytes);
+    }
+
+    [Fact]
+    public async Task ReplaceMedia_UnknownClipThrows()
+    {
+        var store = NewStore();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => store.ReplaceMediaAsync("missing", new MemoryStream(new byte[] { 1 })));
+    }
 }

@@ -1,6 +1,6 @@
 # Arquitetura
 
-Estado atual do Clipwave: app nativo em C#/.NET 8 + WPF com captura real - replay buffer em disco, detecção de highlight por áudio, API local de eventos, atalhos globais e integração de clipes na biblioteca. Editor e export ainda não existem (ver Roadmap).
+Estado atual do Clipwave: app nativo em C#/.NET 8 + WPF com captura real - replay buffer em disco, detecção de highlight por áudio, API local de eventos, atalhos globais e integração de clipes na biblioteca. A biblioteca tem thumbnails reais, player embutido, editor de corte e export MP4.
 
 ## Visão
 
@@ -22,13 +22,15 @@ src/
 │  ├─ Models/            AppSettings, ClipMeta, GameEvent, CaptureSourceInfo, enums
 │  ├─ Storage/           AppPaths, SettingsStore, ClipStore, ISettingsStore, IClipStore, JsonDefaults
 │  ├─ Capture/           CaptureService, CaptureSourceCatalog, CaptureOptionsFactory, AudioMonitor,
-│  │                     HighlightDetector, GameEventServer, HotkeyManager, FfmpegTool, ClipNames
+│  │                     HighlightDetector, GameEventServer, HotkeyManager, FfmpegTool, ClipNames,
+│  │                     ThumbnailService (ffmpeg → capas no índice)
+│  ├─ Editing/           ClipEditMath (trim/duração/formatação, puro)
 │  └─ Logging/           AppLogger (arquivo, best effort)
 └─ Clipwave.App/         WPF (WinExe, x64)
    ├─ App.xaml(.cs)      Application, composição de DI, tema
    ├─ MainWindow.xaml   shell: title bar custom (WindowChrome), rail, conteúdo, toasts
-   ├─ Views/            HomeView, LibraryView, SettingsView, OnboardingView
-   ├─ ViewModels/       MainViewModel, HomeViewModel, LibraryViewModel, SettingsViewModel, OnboardingViewModel
+   ├─ Views/            HomeView, LibraryView, SettingsView, OnboardingView, PromptDialog (confirm/input temático)
+   ├─ ViewModels/       MainViewModel, HomeViewModel, LibraryViewModel, ClipItemViewModel, SettingsViewModel, OnboardingViewModel
    ├─ Controls/         ClipCard, ToggleSwitch, IconButton, ToastHost, StatusPill, SidebarRail
    ├─ Themes/           Tokens.xaml, Typography.xaml, Controls.xaml, Icons.xaml
    ├─ Converters/       Bool→Visibility inverso, Null→Visibility, Igualdade→Visibility
@@ -49,6 +51,8 @@ Regra de dependência: `Clipwave.Core` não conhece WPF; `Clipwave.App` depende 
 | `AppLogger` | singleton | log em arquivo |
 | `ISettingsStore` → `SettingsStore` | singleton | `settings/settings.json` |
 | `IClipStore` → `ClipStore` | singleton | índice `clips.json` + mídia |
+| `IFfmpegTool` → `FfmpegTool` | singleton | probe, trim, thumbnail, remux |
+| `ThumbnailService` | singleton | gera capas com ffmpeg e grava no índice |
 | `AppState` | singleton | estado de captura (pill, hero, Home) |
 | `CaptureCoordinator` | singleton | dono da sessão de captura: buffer, auto-clip, atalhos, API de eventos e publicação na biblioteca |
 | `TrayService` | criado no startup | NotifyIcon (Abrir/Salvar/Buffer/Sair) |
@@ -132,6 +136,14 @@ Limitações reais (honestas):
 - `capture.resolution` é validado, mas só `native` é aplicado hoje.
 - Windows protegidos (ex.: alguns players DRM) podem sair pretos - limitação do WGC.
 
+## Biblioteca, thumbnails e edição
+
+- **Capas reais**: `ThumbnailService` (Core) chama `ffmpeg -ss <t> -frames:v 1` em 640px de largura, grava `thumbnails/<id>.jpg` e anota `thumbnailFile`/`durationSec` no índice. As chamadas são serializadas por semáforo (o ffmpeg já roda uma por vez) e qualquer falha é logada e engolida: capa faltando nunca custa o clipe. O frame é ~1s (ou 20% em clipes curtos), sempre dentro da mídia. A biblioteca faz backfill em background para clipes antigos e a captura gera a capa logo após salvar.
+- **Lista**: `ClipStore.List` filtra por busca (título, jogo, tags, arquivo, fonte), jogo, favorito, automático/manual e trigger, ordena e pagina; `ListGames` alimenta o combo de jogos. A ViewModel carrega por páginas de 24 com debounce de 200ms e descarta cargas canceladas por token.
+- **Player + trim**: `LibraryView` hospeda um `MediaElement` e espelha o estado na ViewModel por eventos (`SeekRequested`, `CloseMediaRequested`). `ClipEditMath` normaliza o intervalo (`ClampTrim`), garante mínimo de 0,5s e formata tempo/tamanho; a UI só habilita as ações quando o intervalo é válido.
+- **Salvar corte** cria um novo clipe (o original nunca é tocado). **Substituir** faz o trim para um temporário `.trim-*.mp4` dentro de `clips/` e só depois de o ffmpeg terminar libera o player e troca o arquivo via `IClipStore.ReplaceMediaAsync` (escrita em `.part` + rename atômico): uma falha no trim mantém o original intacto. A capa é regenerada com `force`.
+- Exclusão remove mídia e capa; a capa gerada em background para um clipe já excluído é descartada.
+
 ## API de eventos
 
 HTTP local em `127.0.0.1:47100` (porta em `privacy.eventApiPort`), bind somente loopback, body máximo 64 KB, token Bearer opcional (`privacy.eventApiToken`, comparação em tempo fixo e nunca logada):
@@ -147,7 +159,9 @@ O evento alimenta o auto-clip (`ClipTrigger.AutoEvent`) quando `autoClip.enabled
 
 - `AppPaths`: recusa C: (qualquer caixa/separador), cria subpastas, respeita `CLIPWAVE_DATA_DIR`.
 - `SettingsStore`: defaults, patch parcial, validação de faixa, reset, JSON inválido → fallback.
-- `ClipStore`: nome seguro com acentos/espaços/símbolos, dedupe, add/list/filtro/ordenação/paginação, update, delete, quarentena de índice corrompido.
+- `ClipStore`: nome seguro com acentos/espaços/símbolos, dedupe, add/list/filtro/ordenação/paginação, update, delete, quarentena de índice corrompido, filtro automático/manual, `ListGames` e substituição atômica de mídia.
+- `ClipEditMath`: clamp do intervalo de corte, mínimo de 0,5s, arredondamento em ms, validação, formatação de tempo e tamanho.
+- `ThumbnailService`: geração real com ffmpeg (quando disponível), persistência no índice após reload e escolha do instante do frame.
 - `HighlightDetector`: silêncio não dispara, pico sustentado dispara no início do pico, cooldown, sensibilidade, baseline robusta a picos.
 - `ClipNames`: slug seguro e dedupe.
 - `GameEventServer`: porta efêmera, evento válido, 400, token, 413, 404.
@@ -163,6 +177,6 @@ Fixtures ficam em `.test-tmp/` (gitignored) e são removidas no dispose de cada 
 2. ~~Seleção de fonte e captura (vídeo + áudio)~~.
 3. ~~Replay buffer em disco com atalho global~~.
 4. ~~Auto-clip consumindo eventos/áudio~~.
-5. Biblioteca com thumbnails reais.
-6. Editor e export.
+5. ~~Biblioteca com thumbnails reais~~.
+6. Editor: player e trim ~~implementados~~; export MP4 sim; falta crop/velocidade/texto.
 7. Auto-clip por mudança de cena; tracks de áudio separáveis.

@@ -14,6 +14,14 @@ public interface IClipStore
     ClipStats Stats();
     ClipMeta? Get(string id);
     string? GetFilePath(string id);
+
+    /// <summary>Distinct non-empty game names, case-insensitive, sorted.</summary>
+    IReadOnlyList<string> ListGames();
+
     ClipMeta Update(string id, ClipUpdate patch);
+
+    /// <summary>Atomically rewrites a clip's media file (trim replace) and refreshes size/duration.</summary>
+    Task<ClipMeta> ReplaceMediaAsync(string id, Stream content, double? durationSec = null, CancellationToken cancellationToken = default);
+
     Task<bool> DeleteAsync(string id);
 }

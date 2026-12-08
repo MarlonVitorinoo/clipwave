@@ -1,0 +1,42 @@
+<Window x:Class="Clipwave.App.Views.PromptDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Clipwave"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        SizeToContent="WidthAndHeight"
+        WindowStartupLocation="CenterOwner"
+        KeyDown="Window_KeyDown">
+    <Border Width="420"
+            Background="{StaticResource SurfaceBrush}"
+            BorderBrush="{StaticResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="18"
+            Padding="24">
+        <StackPanel>
+            <TextBlock x:Name="TitleText" Style="{StaticResource H2Text}" />
+            <TextBlock x:Name="MessageText"
+                       Style="{StaticResource BodyMutedText}"
+                       TextWrapping="Wrap"
+                       Margin="0,8,0,0" />
+            <TextBox x:Name="InputBox"
+                     Style="{StaticResource SearchBoxStyle}"
+                     Margin="0,16,0,0"
+                     Visibility="Collapsed" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                <Button x:Name="CancelButton"
+                        Style="{StaticResource GhostButton}"
+                        Content="Cancelar"
+                        Click="Cancel_Click" />
+                <Button x:Name="ConfirmButton"
+                        Style="{StaticResource PrimaryButton}"
+                        Content="Confirmar"
+                        Margin="10,0,0,0"
+                        Click="Confirm_Click" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>
