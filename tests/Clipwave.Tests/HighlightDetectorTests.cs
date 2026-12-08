@@ -131,6 +131,24 @@ public class HighlightDetectorTests
         Assert.NotEmpty(hits);
     }
 
+    [Fact]
+    public void AddSample_is_safe_when_audio_callbacks_overlap()
+    {
+        var detector = Create();
+
+        // AudioMonitor emits from a thread-pool timer: two callbacks can overlap, which used
+        // to enumerate the baseline queue while another thread modified it.
+        Parallel.For(0, 8, thread =>
+        {
+            for (var i = 0; i < 3000; i++)
+            {
+                detector.AddSample((i % 100) / 100.0, T.AddMilliseconds(i * 50 + thread));
+            }
+        });
+
+        Assert.InRange(detector.Baseline, 0, 1);
+    }
+
     private static void Feed(HighlightDetector detector, double rms, DateTime start, TimeSpan duration)
     {
         for (var elapsed = TimeSpan.Zero; elapsed < duration; elapsed += TimeSpan.FromMilliseconds(50))

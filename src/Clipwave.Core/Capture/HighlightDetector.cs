@@ -33,6 +33,7 @@ public sealed class HighlightDetector
 {
     private readonly HighlightOptions _options;
     private readonly Queue<AudioLevelSample> _baselineSamples = new();
+    private readonly object _gate = new();
     private DateTime? _peakStart;
     private double _peakRms;
     private DateTime? _lastDetection;
@@ -49,17 +50,25 @@ public sealed class HighlightDetector
     {
         get
         {
-            // With fewer samples the "median" is just the latest values, so a single loud
-            // sample would raise its own threshold. Trust the baseline only after ~0.5 s.
-            if (_baselineSamples.Count < MinimumBaselineSamples)
+            lock (_gate)
             {
-                return 0;
+                return BaselineLocked();
             }
-
-            var sorted = _baselineSamples.Select(sample => sample.Rms).OrderBy(rms => rms).ToArray();
-            // Lower median: biases the threshold down, so spikes never win by rounding.
-            return sorted[(sorted.Length - 1) / 2];
         }
+    }
+
+    private double BaselineLocked()
+    {
+        // With fewer samples the "median" is just the latest values, so a single loud
+        // sample would raise its own threshold. Trust the baseline only after ~0.5 s.
+        if (_baselineSamples.Count < MinimumBaselineSamples)
+        {
+            return 0;
+        }
+
+        var sorted = _baselineSamples.Select(sample => sample.Rms).OrderBy(rms => rms).ToArray();
+        // Lower median: biases the threshold down, so spikes never win by rounding.
+        return sorted[(sorted.Length - 1) / 2];
     }
 
     /// <summary>Sensitivity scales how far above the baseline a peak must be; the floor always wins.</summary>
@@ -67,16 +76,21 @@ public sealed class HighlightDetector
 
     public void AddSample(double rms, DateTime timestamp)
     {
-        rms = Math.Clamp(rms, 0, 1);
-        while (_baselineSamples.Count > 0 && _baselineSamples.Peek().Timestamp < timestamp - _options.BaselineWindow)
+        HighlightDetected? detection;
+        lock (_gate)
         {
-            _baselineSamples.Dequeue();
+            rms = Math.Clamp(rms, 0, 1);
+            while (_baselineSamples.Count > 0 && _baselineSamples.Peek().Timestamp < timestamp - _options.BaselineWindow)
+            {
+                _baselineSamples.Dequeue();
+            }
+
+            // Baseline is the past only: the sample being judged must not raise its own threshold.
+            var threshold = Threshold;
+            detection = Evaluate(rms, timestamp, threshold);
+            _baselineSamples.Enqueue(new AudioLevelSample(rms, timestamp));
         }
 
-        // Baseline is the past only: the sample being judged must not raise its own threshold.
-        var threshold = Threshold;
-        var detection = Evaluate(rms, timestamp, threshold);
-        _baselineSamples.Enqueue(new AudioLevelSample(rms, timestamp));
         if (detection is not null)
         {
             Detected?.Invoke(detection);

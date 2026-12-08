@@ -32,6 +32,12 @@ public partial class App : Application
 
             var window = _services.GetRequiredService<MainWindow>();
             window.DataContext = _services.GetRequiredService<MainViewModel>();
+            if (!_services.GetRequiredService<ISettingsStore>().Current.Ui.OnboardingDone)
+            {
+                // First run: the tour is the landing page until it is finished or skipped.
+                _services.GetRequiredService<NavigationService>().Navigate(_services.GetRequiredService<OnboardingViewModel>());
+            }
+
             window.Show();
 
             var capture = _services.GetRequiredService<CaptureCoordinator>();
@@ -80,15 +86,21 @@ public partial class App : Application
     {
         var services = new ServiceCollection();
 
+        var settingsStore = new SettingsStore(Path.Combine(paths.Settings, "settings.json"));
         services.AddSingleton(paths);
         services.AddSingleton(_ => new AppLogger(paths.Logs));
-        services.AddSingleton<ISettingsStore>(_ => new SettingsStore(Path.Combine(paths.Settings, "settings.json")));
-        services.AddSingleton<IClipStore>(_ => new ClipStore(new ClipStoreOptions
+        services.AddSingleton<ISettingsStore>(settingsStore);
+        services.AddSingleton<IStorageRelocationService>(_ => new StorageRelocationService(paths, settingsStore));
+        services.AddSingleton<IClipStore>(sp =>
         {
-            ClipsDir = paths.Clips,
-            ThumbnailsDir = paths.Thumbnails,
-            IndexFile = Path.Combine(paths.Data, "clips.json")
-        }));
+            var storage = sp.GetRequiredService<IStorageRelocationService>();
+            return new ClipStore(new ClipStoreOptions
+            {
+                ClipsDir = storage.ClipsDirectory,
+                ThumbnailsDir = storage.ThumbnailsDirectory,
+                IndexFile = storage.IndexFile
+            });
+        });
 
         // Capture engine (Core): replay buffer, event API, hotkeys, audio meter, ffmpeg.
         services.AddSingleton<CaptureSourceCatalog>();
@@ -96,7 +108,7 @@ public partial class App : Application
         services.AddSingleton(sp => new ThumbnailService(
             sp.GetRequiredService<IFfmpegTool>(),
             sp.GetRequiredService<IClipStore>(),
-            paths.Thumbnails,
+            sp.GetRequiredService<IStorageRelocationService>().ThumbnailsDirectory,
             sp.GetRequiredService<AppLogger>()));
         services.AddSingleton<ICaptureService>(sp => new CaptureService(
             sp.GetRequiredService<IFfmpegTool>(),
@@ -125,6 +137,7 @@ public partial class App : Application
         services.AddSingleton<NavigationService>();
         services.AddSingleton<DialogService>();
         services.AddSingleton<NotificationService>();
+        services.AddSingleton<StorageWorkflow>();
         services.AddSingleton<CaptureCoordinator>();
 
         services.AddSingleton<HomeViewModel>();

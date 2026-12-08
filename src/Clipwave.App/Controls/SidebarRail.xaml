@@ -124,13 +124,24 @@
                            Foreground="{StaticResource MetaBrush}"
                            TextTrimming="CharacterEllipsis"
                            ToolTip="{Binding DataContext.ClipsPath, RelativeSource={RelativeSource AncestorType=UserControl}}" />
-                <Button Style="{StaticResource LinkButton}"
-                        Content="Abrir pasta"
-                        HorizontalAlignment="Left"
-                        Margin="0,4,0,0"
-                        FontSize="10.5"
-                        Command="{Binding DataContext.OpenDataFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                        AutomationProperties.Name="Abrir pasta dos clipes" />
+                <TextBlock Text="{Binding DataContext.StorageUsageLabel, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                           Margin="0,3,0,0"
+                           FontSize="9.5"
+                           Foreground="{StaticResource MutedBrush}"
+                           TextTrimming="CharacterEllipsis" />
+                <WrapPanel Margin="0,5,0,0">
+                    <Button Style="{StaticResource LinkButton}"
+                            Content="Abrir pasta"
+                            FontSize="10.5"
+                            Command="{Binding DataContext.OpenDataFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            AutomationProperties.Name="Abrir pasta dos clipes" />
+                    <Button Style="{StaticResource LinkButton}"
+                            Content="Escolher pasta…"
+                            FontSize="10.5"
+                            Margin="10,0,0,0"
+                            Command="{Binding DataContext.ChooseStorageFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            AutomationProperties.Name="Escolher pasta dos clipes" />
+                </WrapPanel>
             </StackPanel>
         </Border>
 
