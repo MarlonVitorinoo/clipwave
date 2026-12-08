@@ -32,7 +32,12 @@ public partial class CaptureCoordinator : ObservableObject, IDisposable
 
     private bool _initialized;
     private bool _refreshingSources;
+    private bool _refreshingAsync;
     private bool _disposed;
+
+    private IForegroundWindowWatcher? _foregroundWatcher;
+    private int _foregroundWatches;
+    private bool _foregroundWatchFailed;
 
     public CaptureCoordinator(
         ICaptureService capture,
@@ -82,7 +87,86 @@ public partial class CaptureCoordinator : ObservableObject, IDisposable
     [ObservableProperty]
     private string _captureStatus = "Buffer parado";
 
+    [ObservableProperty]
+    private ForegroundWindowInfo? _foreground;
+
+    [ObservableProperty]
+    private CaptureResolution? _resolution;
+
+    [ObservableProperty]
+    private CaptureSourcePresentation _presentation =
+        CaptureSourcePresenter.Describe(null, null, CaptureMode.Auto, detectionAvailable: true);
+
+    [ObservableProperty]
+    private IReadOnlyList<DisplayInfo> _displays = Array.Empty<DisplayInfo>();
+
+    [ObservableProperty]
+    private bool _detectionAvailable = true;
+
     public ObservableCollection<CaptureSourceInfo> Sources { get; } = new();
+
+    /// <summary>The foreground watcher runs only while a view needs live source info.</summary>
+    public IDisposable WatchForeground()
+    {
+        _foregroundWatches++;
+        EnsureForegroundWatcher();
+        return new ForegroundLease(this);
+    }
+
+    public bool AutoDetectForeground
+    {
+        get => _settings.Current.Capture.AutoDetectForeground;
+        set
+        {
+            if (value == AutoDetectForeground)
+            {
+                return;
+            }
+
+            _settings.Patch(new { capture = new { autoDetectForeground = value } });
+        }
+    }
+
+    public CaptureMode Mode
+    {
+        get => CaptureModes.Parse(_settings.Current.Capture.CaptureMode);
+        set
+        {
+            if (value == Mode)
+            {
+                return;
+            }
+
+            var text = value switch
+            {
+                CaptureMode.Window => "window",
+                CaptureMode.Display => "display",
+                _ => "auto"
+            };
+            _settings.Patch(new { capture = new { captureMode = text } });
+        }
+    }
+
+    public string? PreferredSourceId
+    {
+        get
+        {
+            var id = _settings.Current.Capture.PreferredSourceId;
+            return string.IsNullOrWhiteSpace(id) ? null : id;
+        }
+        set
+        {
+            if (string.Equals(value, PreferredSourceId, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            _settings.Patch(new { capture = new { preferredSourceId = value ?? "" } });
+            _ = RefreshSourcesAsync();
+        }
+    }
+
+    public bool HasPreferredSource => PreferredSourceId is not null;
 
     public void Initialize()
     {
@@ -94,6 +178,7 @@ public partial class CaptureCoordinator : ObservableObject, IDisposable
         _initialized = true;
         var settings = _settings.Current;
         AutoClipEnabled = settings.AutoClip.Enabled;
+        _settings.Changed += OnSettingsChanged;
 
         _capture.BufferStateChanged += OnBufferStateChanged;
         _capture.CaptureError += OnCaptureError;
@@ -127,10 +212,43 @@ public partial class CaptureCoordinator : ObservableObject, IDisposable
         }
     }
 
-    public void RefreshSources()
+    public void RefreshSources() => ApplySources(_catalog.ListSources(), _catalog.GetDisplays());
+
+    /// <summary>Enumerates sources off the UI thread; the last good cache is kept when it fails.</summary>
+    public async Task RefreshSourcesAsync()
+    {
+        if (_refreshingAsync)
+        {
+            return;
+        }
+
+        _refreshingAsync = true;
+        try
+        {
+            var (sources, displays) = await Task.Run(() => (_catalog.ListSources(), _catalog.GetDisplays()));
+            OnUi(() =>
+            {
+                if (sources.Count == 0 && Sources.Count > 0)
+                {
+                    return;
+                }
+
+                ApplySources(sources, displays);
+            });
+        }
+        catch (Exception error)
+        {
+            _logger.Warn($"source refresh failed: {error.Message}");
+        }
+        finally
+        {
+            _refreshingAsync = false;
+        }
+    }
+
+    private void ApplySources(IReadOnlyList<CaptureSourceInfo> fresh, IReadOnlyList<DisplayInfo> displays)
     {
         var selectedId = SelectedSource?.Id;
-        var fresh = _catalog.ListSources();
 
         _refreshingSources = true;
         try
@@ -149,6 +267,9 @@ public partial class CaptureCoordinator : ObservableObject, IDisposable
         {
             _refreshingSources = false;
         }
+
+        Displays = displays;
+        RecomputeResolution();
     }
 
     public void ToggleBuffer()
@@ -164,7 +285,10 @@ public partial class CaptureCoordinator : ObservableObject, IDisposable
 
     public void StartBuffer()
     {
-        if (SelectedSource is not { } source)
+        var settings = _settings.Current;
+        var foreground = _foregroundWatcher is null ? ReadForegroundOnce() : Foreground;
+        var source = ResolveResolution(settings, foreground)?.Source ?? SelectedSource;
+        if (source is null)
         {
             _notifications.Notify("Nenhuma fonte de captura disponível.", ToastKind.Warning);
             return;
@@ -172,7 +296,7 @@ public partial class CaptureCoordinator : ObservableObject, IDisposable
 
         try
         {
-            _capture.Start(source, _settings.Current);
+            _capture.Start(source, settings);
         }
         catch (Exception error)
         {
@@ -261,6 +385,7 @@ public partial class CaptureCoordinator : ObservableObject, IDisposable
         }
 
         _disposed = true;
+        _settings.Changed -= OnSettingsChanged;
         try
         {
             _capture.Stop();
@@ -268,6 +393,13 @@ public partial class CaptureCoordinator : ObservableObject, IDisposable
         catch (Exception error)
         {
             _logger.Warn($"capture stop on exit failed: {error.Message}");
+        }
+
+        if (_foregroundWatcher is { } foregroundWatcher)
+        {
+            foregroundWatcher.ForegroundChanged -= OnWatcherForegroundChanged;
+            foregroundWatcher.Dispose();
+            _foregroundWatcher = null;
         }
 
         _audio.Dispose();
@@ -286,6 +418,177 @@ public partial class CaptureCoordinator : ObservableObject, IDisposable
         // Switching the source restarts the rolling file on the new target.
         _capture.Stop();
         StartBuffer();
+    }
+
+    private void EnsureForegroundWatcher()
+    {
+        if (_foregroundWatcher is not null || _foregroundWatchFailed)
+        {
+            return;
+        }
+
+        try
+        {
+            var watcher = new ForegroundWindowWatcher();
+            watcher.ForegroundChanged += OnWatcherForegroundChanged;
+            _foregroundWatcher = watcher;
+            DetectionAvailable = true;
+            Foreground = watcher.Current;
+            RecomputeResolution();
+        }
+        catch (Exception error)
+        {
+            _foregroundWatchFailed = true;
+            DetectionAvailable = false;
+            _logger.Warn($"foreground detection unavailable: {error.Message}");
+            RecomputeResolution();
+        }
+    }
+
+    private void ReleaseForegroundWatch()
+    {
+        if (_foregroundWatches > 0)
+        {
+            _foregroundWatches--;
+        }
+
+        if (_foregroundWatches > 0 || _foregroundWatcher is null)
+        {
+            return;
+        }
+
+        _foregroundWatcher.ForegroundChanged -= OnWatcherForegroundChanged;
+        _foregroundWatcher.Dispose();
+        _foregroundWatcher = null;
+        _foregroundWatchFailed = false;
+        Foreground = null;
+        RecomputeResolution();
+    }
+
+    private void OnWatcherForegroundChanged(ForegroundWindowInfo? info) => OnUi(() =>
+    {
+        if (_foregroundWatcher is null && _foregroundWatches == 0)
+        {
+            return; // stale callback queued before the view released the watcher
+        }
+
+        Foreground = info;
+        RecomputeResolution();
+        if (info is not null && !HasWindowSourceFor(info.ProcessName))
+        {
+            _ = RefreshSourcesAsync();
+        }
+    });
+
+    private void OnSettingsChanged(AppSettings next) => OnUi(() =>
+    {
+        OnPropertyChanged(nameof(AutoDetectForeground));
+        OnPropertyChanged(nameof(Mode));
+        OnPropertyChanged(nameof(PreferredSourceId));
+        OnPropertyChanged(nameof(HasPreferredSource));
+        RecomputeResolution();
+    });
+
+    private void RecomputeResolution()
+    {
+        try
+        {
+            var settings = _settings.Current;
+            Resolution = ResolveResolution(settings, Foreground);
+            Presentation = CaptureSourcePresenter.Describe(
+                Foreground,
+                Resolution,
+                CaptureModes.Parse(settings.Capture.CaptureMode),
+                DetectionAvailable,
+                settings.Capture.AutoDetectForeground,
+                settings.Capture.PreferredSourceId,
+                SelectedSource,
+                Displays);
+        }
+        catch (Exception error)
+        {
+            _logger.Warn($"capture source presentation failed: {error.Message}");
+            Resolution = null;
+            Presentation = CaptureSourcePresenter.Describe(
+                Foreground,
+                null,
+                CaptureMode.Auto,
+                DetectionAvailable,
+                fallbackSource: SelectedSource,
+                displays: Displays);
+        }
+    }
+
+    private CaptureResolution? ResolveResolution(AppSettings settings, ForegroundWindowInfo? foreground)
+    {
+        var capture = settings.Capture;
+        var preferred = FindSource(capture.PreferredSourceId);
+
+        if (!capture.AutoDetectForeground)
+        {
+            var fixedSource = preferred ?? SelectedSource;
+            return fixedSource is null ? null : new CaptureResolution(fixedSource, "fixed source", false);
+        }
+
+        if (foreground is null)
+        {
+            return preferred is null ? null : new CaptureResolution(preferred, "manual selection", false);
+        }
+
+        return CaptureSourceCatalog.ResolveBestSource(
+            foreground,
+            CaptureModes.Parse(capture.CaptureMode),
+            Sources.ToList(),
+            Displays,
+            capture.PreferredSourceId);
+    }
+
+    private CaptureSourceInfo? FindSource(string? id) =>
+        string.IsNullOrWhiteSpace(id)
+            ? null
+            : Sources.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase));
+
+    private bool HasWindowSourceFor(string processName)
+    {
+        var wanted = NormalizeProcessName(processName);
+        return Sources.Any(s =>
+            s.Kind == CaptureSourceKind.Window &&
+            string.Equals(NormalizeProcessName(s.ProcessName), wanted, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string NormalizeProcessName(string? name)
+    {
+        var value = name?.Trim() ?? string.Empty;
+        return value.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? value[..^4] : value;
+    }
+
+    private static ForegroundWindowInfo? ReadForegroundOnce()
+    {
+        try
+        {
+            using var probe = new ForegroundWindowWatcher();
+            return probe.Current;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private sealed class ForegroundLease(CaptureCoordinator owner) : IDisposable
+    {
+        private bool _disposed;
+
+        public void Dispose()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            owner.ReleaseForegroundWatch();
+        }
     }
 
     private void OnBufferStateChanged(bool running) => OnUi(() =>

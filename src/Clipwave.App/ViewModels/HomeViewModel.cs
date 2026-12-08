@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Clipwave.App.Services;
+using Clipwave.Core.Capture;
 using Clipwave.Core.Models;
 using Clipwave.Core.Storage;
 
@@ -13,6 +14,7 @@ public partial class HomeViewModel : ObservableObject
     private readonly DialogService _dialogs;
     private readonly NavigationService _navigation;
     private readonly AppState _state;
+    private bool _syncingSourceChoice;
 
     public HomeViewModel(
         IClipStore clips,
@@ -40,12 +42,26 @@ public partial class HomeViewModel : ObservableObject
         };
         capture.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName is nameof(CaptureCoordinator.IsBufferRunning))
+            switch (args.PropertyName)
             {
-                OnPropertyChanged(nameof(RecordLabel));
+                case nameof(CaptureCoordinator.IsBufferRunning):
+                    OnPropertyChanged(nameof(RecordLabel));
+                    break;
+                case nameof(CaptureCoordinator.Mode):
+                    OnPropertyChanged(nameof(SelectedCaptureMode));
+                    break;
+                case nameof(CaptureCoordinator.PreferredSourceId):
+                    OnPropertyChanged(nameof(HasPreferredSource));
+                    RebuildSourceChoices();
+                    break;
+                case nameof(CaptureCoordinator.Displays):
+                    RebuildSourceChoices();
+                    break;
             }
         };
+        capture.Sources.CollectionChanged += (_, _) => RebuildSourceChoices();
 
+        RebuildSourceChoices();
         Reload();
     }
 
@@ -73,6 +89,75 @@ public partial class HomeViewModel : ObservableObject
 
     public string RecordLabel => Capture.IsBufferRunning ? "Parar buffer" : "Iniciar buffer";
 
+    public IReadOnlyList<CaptureModeOption> CaptureModeOptions => CaptureSourcePresenter.ModeOptions;
+
+    public CaptureModeOption? SelectedCaptureMode
+    {
+        get => CaptureModeOptions.FirstOrDefault(option => option.Mode == Capture.Mode);
+        set
+        {
+            if (value is null || value.Mode == Capture.Mode)
+            {
+                return;
+            }
+
+            Capture.Mode = value.Mode;
+        }
+    }
+
+    public ObservableCollection<CaptureSourceChoice> SourceChoices { get; } = new();
+
+    [ObservableProperty]
+    private CaptureSourceChoice? _selectedSourceChoice;
+
+    [ObservableProperty]
+    private bool _isSourcePickerOpen;
+
+    public bool HasPreferredSource => Capture.HasPreferredSource;
+
+    public IDisposable WatchForeground() => Capture.WatchForeground();
+
+    partial void OnSelectedSourceChoiceChanged(CaptureSourceChoice? value)
+    {
+        if (_syncingSourceChoice || value is null)
+        {
+            return;
+        }
+
+        Capture.PreferredSourceId = value.IsAutomatic ? null : value.Id;
+    }
+
+    private void RebuildSourceChoices()
+    {
+        var preferredId = Capture.PreferredSourceId;
+        _syncingSourceChoice = true;
+        try
+        {
+            SourceChoices.Clear();
+            foreach (var choice in CaptureSourcePresenter.SourceChoices(Capture.Sources, Capture.Displays))
+            {
+                SourceChoices.Add(choice);
+            }
+
+            SelectedSourceChoice = SourceChoices.FirstOrDefault(
+                choice => string.Equals(choice.Id, preferredId, StringComparison.OrdinalIgnoreCase)) ?? SourceChoices[0];
+        }
+        finally
+        {
+            _syncingSourceChoice = false;
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleSourcePicker() => IsSourcePickerOpen = !IsSourcePickerOpen;
+
+    [RelayCommand]
+    private void ClearPreferredSource()
+    {
+        Capture.PreferredSourceId = null;
+        IsSourcePickerOpen = false;
+    }
+
     [RelayCommand]
     private void ToggleBuffer() => Capture.ToggleBuffer();
 
@@ -83,7 +168,7 @@ public partial class HomeViewModel : ObservableObject
     private async Task SaveClip() => await Capture.SaveClipAsync(ClipTrigger.Manual);
 
     [RelayCommand]
-    private void RefreshSources() => Capture.RefreshSources();
+    private async Task RefreshSources() => await Capture.RefreshSourcesAsync();
 
     [RelayCommand]
     private void OpenLibrary() => _navigation.Navigate(Library);

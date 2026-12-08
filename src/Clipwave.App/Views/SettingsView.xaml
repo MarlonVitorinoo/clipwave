@@ -82,7 +82,7 @@
                                     </Border>
                                     <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
                                         <TextBlock Text="Captura" Style="{StaticResource H3Text}" />
-                                        <TextBlock Text="Tela, qualidade e codificador." Style="{StaticResource CaptionText}" />
+                                        <TextBlock Text="Fonte, qualidade e codificador." Style="{StaticResource CaptionText}" />
                                     </StackPanel>
                                 </StackPanel>
 
@@ -92,15 +92,47 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="Fonte" Style="{StaticResource FieldLabel}" />
-                                        <TextBlock Text="Tela ou janela do jogo." Style="{StaticResource FieldHint}" />
+                                        <TextBlock Text="Detectar programa em primeiro plano" Style="{StaticResource FieldLabel}" />
+                                        <TextBlock Text="O app em foco vira a fonte da captura." Style="{StaticResource FieldHint}" />
+                                    </StackPanel>
+                                    <controls:ToggleSwitch Grid.Column="1"
+                                                           VerticalAlignment="Center"
+                                                           IsChecked="{Binding AutoDetectForeground}"
+                                                           AutomationProperties.Name="Detectar programa em primeiro plano" />
+                                </Grid>
+
+                                <TextBlock Text="Modo de captura" Style="{StaticResource FieldLabel}" Margin="0,14,0,6" />
+                                <ListBox Style="{StaticResource SegmentedListStyle}"
+                                         ItemsSource="{Binding CaptureModeOptions}"
+                                         SelectedItem="{Binding SelectedCaptureMode}"
+                                         DisplayMemberPath="Label"
+                                         IsEnabled="{Binding AutoDetectForeground}"
+                                         AutomationProperties.Name="Modo de captura" />
+                                <TextBlock Text="Automático segue o app em foco; janela captura só a janela; monitor captura a tela inteira."
+                                           Style="{StaticResource FieldHint}" />
+
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Fonte preferida" Style="{StaticResource FieldLabel}" />
+                                        <TextBlock Text="Tem prioridade sobre o modo. Automático deixa o app decidir." Style="{StaticResource FieldHint}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                         <ComboBox Width="196"
-                                                  ItemsSource="{Binding SourceOptions}"
-                                                  SelectedItem="{Binding SelectedSource}"
-                                                  DisplayMemberPath="Name"
-                                                  AutomationProperties.Name="Fonte de captura" />
+                                                  ItemsSource="{Binding PreferredSourceOptions}"
+                                                  SelectedItem="{Binding SelectedPreferredSource}"
+                                                  AutomationProperties.Name="Fonte preferida de captura">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Label}"
+                                                               MaxWidth="240"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
                                         <Button Style="{StaticResource LinkButton}"
                                                 Command="{Binding RefreshSourcesCommand}"
                                                 Content="Atualizar"
@@ -109,6 +141,23 @@
                                                 AutomationProperties.Name="Atualizar fontes" />
                                     </StackPanel>
                                 </Grid>
+
+                                <Border Margin="0,12,0,0"
+                                        Background="{StaticResource VioletWash}"
+                                        BorderBrush="{StaticResource BorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="10,8">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="{StaticResource IconInfo}" Fill="{StaticResource VioletSoftBrush}"
+                                              Width="13" Height="13" Stretch="Uniform" VerticalAlignment="Top" Margin="0,1,0,0" />
+                                        <TextBlock Text="Fullscreen exclusivo captura o monitor; borderless ou janela captura a janela."
+                                                   Style="{StaticResource CaptionText}"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   Margin="7,0,0,0"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
 
                                 <Border Style="{StaticResource FieldDivider}" />
 
