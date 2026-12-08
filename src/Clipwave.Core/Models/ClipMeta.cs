@@ -33,6 +33,12 @@ public sealed class ClipMeta
     public string? SourceName { get; set; }
     public int? AudioTracks { get; set; }
 
+    /// <summary>
+    /// Per-track audio files when the capture wrote the game and the microphone separately.
+    /// Null for the classic single mixed track; paths are relative to the clips directory.
+    /// </summary>
+    public ClipAudioTracks? AudioTracksInfo { get; set; }
+
     // Capture metadata, filled from an ffmpeg probe after the file is saved.
     // Nullable so indexes written by older versions stay valid.
     public double? Fps { get; set; }
@@ -91,6 +97,19 @@ public sealed class ClipMeta
     };
 }
 
+/// <summary>
+/// Audio sidecar files of one recording. ScreenRecorderLib 7.0.1 writes a single mixed
+/// audio stream (<c>Recorder.Record</c> has no second output), so these stay null today;
+/// the shape is here so capture and editor can adopt separate tracks without a format break.
+/// </summary>
+public sealed class ClipAudioTracks
+{
+    /// <summary>Relative to the clips directory, like <see cref="ClipMeta.FileName"/>.</summary>
+    public string? GameAudioFile { get; set; }
+
+    public string? MicAudioFile { get; set; }
+}
+
 public sealed class ClipFilter
 {
     /// <summary>Matches title, game, tags, file name and source name.</summary>
@@ -123,6 +142,7 @@ public sealed class ClipDraft
     public double? DurationSec { get; init; }
     public string? SourceName { get; init; }
     public int? AudioTracks { get; init; }
+    public ClipAudioTracks? AudioTracksInfo { get; init; }
     public double? Fps { get; init; }
     public int? Width { get; init; }
     public int? Height { get; init; }

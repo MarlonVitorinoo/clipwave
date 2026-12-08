@@ -112,8 +112,10 @@ public static class CaptureOptionsFactory
         }
 
         audio.IsAudioEnabled = audio.AudioSources.Count > 0;
-        // One mixed stereo track: ScreenRecorderLib's sink writes a single audio track,
-        // so audio.separateTracks is not supported and stays false in practice.
+        // One mixed stereo track: ScreenRecorderLib 7.0.1 only exposes Record(Stream|string|IStream)
+        // - a single output - so settings.Audio.SeparateTracks cannot be honored here. When a version
+        // with a separate audio output is adopted, record the mic stream to its own file and register
+        // it through ClipMeta.AudioTracksInfo (gameAudioFile/micAudioFile).
         audio.Channels = AudioChannels.Stereo;
         audio.Bitrate = AudioBitrate.bitrate_192kbps;
     }
