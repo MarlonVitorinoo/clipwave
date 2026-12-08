@@ -4,26 +4,26 @@ Thanks for helping! Clipwave is an open-source project and contributions of code
 
 ## Setup
 
-Requirements: Windows, Node.js 20+ and npm.
+Requirements: Windows 10/11 and the .NET 8 SDK (WPF workload ships with it).
 
 ```powershell
-npm install
-npm run dev
+./scripts/dev.ps1     # sets up caches/TEMP and runs the app
+./scripts/build.ps1   # dotnet build
+./scripts/test.ps1    # dotnet test
 ```
 
-If your npm/Electron caches must stay off a specific drive, use the helper scripts in `scripts/` (they set cache and TEMP env vars before calling npm).
+The scripts in `scripts/` pin every cache and temp directory outside the system drive (see `scripts/env.ps1`).
 
 ## Before you open a PR
 
-1. `npm run typecheck` passes.
-2. `npm test` passes.
-3. `npm run build` passes.
-4. The change is focused: one feature or fix per PR.
+1. `./scripts/build.ps1` passes with no warnings.
+2. `./scripts/test.ps1` passes.
+3. The change is focused: one feature or fix per PR.
 
 ## Code style
 
-- TypeScript strict, no `any` unless justified.
-- Keep the existing structure: main/preload/renderer/shared boundaries.
+- C# 12, nullable enabled, file-scoped namespaces.
+- Keep the existing structure: UI and shell concerns in `Clipwave.App` (WPF/MVVM), domain and storage in `Clipwave.Core` (no WPF types).
 - UI text in Portuguese (pt-BR) unless the file is developer docs.
 - Commits in Conventional Commits style (`feat:`, `fix:`, `docs:`, `chore:`).
 

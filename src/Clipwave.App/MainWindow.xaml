@@ -1,0 +1,126 @@
+<Window x:Class="Clipwave.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Clipwave.App.Controls"
+        xmlns:views="clr-namespace:Clipwave.App.Views"
+        xmlns:vm="clr-namespace:Clipwave.App.ViewModels"
+        Title="Clipwave"
+        Width="1280"
+        Height="820"
+        MinWidth="1040"
+        MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        ResizeMode="CanResize"
+        Background="{StaticResource BgBrush}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        StateChanged="MainWindow_StateChanged">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0"
+                      ResizeBorderThickness="6"
+                      GlassFrameThickness="0"
+                      CornerRadius="0"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <DataTemplate DataType="{x:Type vm:HomeViewModel}">
+            <views:HomeView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:LibraryViewModel}">
+            <views:LibraryView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
+            <views:SettingsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:OnboardingViewModel}">
+            <views:OnboardingView />
+        </DataTemplate>
+    </Window.Resources>
+
+    <Border x:Name="WindowFrame"
+            Background="{StaticResource BgBrush}"
+            BorderBrush="{StaticResource BorderBrush}"
+            BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="48" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- custom title bar -->
+            <Grid x:Name="TitleBar" Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="220" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="22,0,0,0" VerticalAlignment="Center">
+                    <Path Data="{StaticResource IconWave}"
+                          Fill="{StaticResource AccentGradient}"
+                          Width="18"
+                          Height="16"
+                          Stretch="Uniform"
+                          VerticalAlignment="Center" />
+                    <TextBlock Text="CLIPWAVE"
+                               Margin="10,0,0,0"
+                               FontFamily="{StaticResource DisplayFont}"
+                               FontWeight="Bold"
+                               FontSize="13"
+                               Foreground="{StaticResource TextBrush}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                    <controls:StatusPill IsRecording="{Binding State.IsRecording}" Label="{Binding State.StatusText}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,0,8,0" VerticalAlignment="Center">
+                    <controls:IconButton Icon="{StaticResource IconMinimize}" AutomationProperties.Name="Minimizar" Click="Minimize_Click" ToolTip="Minimizar" />
+                    <controls:IconButton x:Name="MaximizeButton" Icon="{StaticResource IconMaximize}" AutomationProperties.Name="Maximizar" Click="Maximize_Click" ToolTip="Maximizar" />
+                    <controls:IconButton Icon="{StaticResource IconClose}" AutomationProperties.Name="Fechar" Tag="danger" Click="Close_Click" ToolTip="Fechar" />
+                </StackPanel>
+            </Grid>
+
+            <!-- body: rail + content -->
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="220" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <controls:SidebarRail Grid.Column="0"
+                                      ItemsSource="{Binding NavItems}"
+                                      SelectedItem="{Binding SelectedNav}"
+                                      Margin="14,10,10,18" />
+
+                <Grid Grid.Column="1" Margin="14,6,22,22">
+                    <Ellipse Width="620"
+                             Height="620"
+                             HorizontalAlignment="Right"
+                             VerticalAlignment="Top"
+                             Margin="0,-320,-240,0"
+                             IsHitTestVisible="False">
+                        <Ellipse.Fill>
+                            <RadialGradientBrush>
+                                <GradientStop Color="#1F8B5CF6" Offset="0" />
+                                <GradientStop Color="#008B5CF6" Offset="1" />
+                            </RadialGradientBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
+                    <ContentControl Content="{Binding CurrentView}" />
+                </Grid>
+            </Grid>
+
+            <controls:ToastHost Grid.Row="1"
+                                ItemsSource="{Binding Notifications.Items}"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Bottom"
+                                Margin="0,0,36,32" />
+        </Grid>
+    </Border>
+</Window>

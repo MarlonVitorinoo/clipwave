@@ -1,0 +1,154 @@
+<UserControl x:Class="Clipwave.App.Views.HomeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Clipwave.App.Controls">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,24,28,28" MaxWidth="1100" HorizontalAlignment="Left">
+            <Grid>
+                <StackPanel>
+                    <TextBlock Text="Início" Style="{StaticResource H1Text}" />
+                    <TextBlock Text="Bom te ver de novo. O buffer está pronto."
+                               Margin="0,4,0,0"
+                               Style="{StaticResource BodyMutedText}" />
+                </StackPanel>
+                <Button HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource GhostButton}"
+                        Command="{Binding OpenDataFolderCommand}">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Data="{StaticResource IconFolder}"
+                              Fill="{StaticResource MutedBrush}"
+                              Width="14"
+                              Height="14"
+                              Stretch="Uniform"
+                              VerticalAlignment="Center" />
+                        <TextBlock Text="Pasta de dados" Margin="8,0,0,0" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <Border Style="{StaticResource HeroCardStyle}" Margin="0,20,0,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="REPLAY BUFFER" Style="{StaticResource OverlineText}" />
+                        <TextBlock Text="Sua próxima jogada já está no buffer."
+                                   Style="{StaticResource DisplayText}"
+                                   Margin="0,10,0,0"
+                                   TextWrapping="Wrap"
+                                   MaxWidth="560"
+                                   HorizontalAlignment="Left" />
+                        <TextBlock Text="O Clipwave grava em loop e salva só os últimos segundos quando algo acontece - sem perder o momento."
+                                   Style="{StaticResource BodyMutedText}"
+                                   Margin="0,10,0,0"
+                                   TextWrapping="Wrap"
+                                   MaxWidth="520"
+                                   HorizontalAlignment="Left" />
+                        <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
+                            <Button Style="{StaticResource RecordButton}" Command="{Binding ToggleRecordCommand}" AutomationProperties.Name="Alternar gravação">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="9" Height="9" Fill="#FFFFFF" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding RecordLabel}" FontWeight="Bold" />
+                                </StackPanel>
+                            </Button>
+                            <Border Background="{StaticResource SurfaceBrush}"
+                                    BorderBrush="{StaticResource BorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="12,8"
+                                    Margin="10,0,0,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconClock}"
+                                          Fill="{StaticResource MutedBrush}"
+                                          Width="13"
+                                          Height="13"
+                                          Stretch="Uniform"
+                                          VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding BufferSeconds, StringFormat={}{0}s de buffer}"
+                                               Style="{StaticResource BodyMutedText}"
+                                               Margin="7,0,0,0"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Margin="32,0,8,0">
+                        <Rectangle Width="4" Height="20" RadiusX="2" RadiusY="2" Fill="{StaticResource WaveformGradient}" Opacity="0.35" Margin="3,0" />
+                        <Rectangle Width="4" Height="38" RadiusX="2" RadiusY="2" Fill="{StaticResource WaveformGradient}" Opacity="0.5" Margin="3,0" />
+                        <Rectangle Width="4" Height="58" RadiusX="2" RadiusY="2" Fill="{StaticResource WaveformGradient}" Opacity="0.65" Margin="3,0" />
+                        <Rectangle Width="4" Height="86" RadiusX="2" RadiusY="2" Fill="{StaticResource WaveformGradient}" Margin="3,0" />
+                        <Rectangle Width="4" Height="52" RadiusX="2" RadiusY="2" Fill="{StaticResource WaveformGradient}" Opacity="0.6" Margin="3,0" />
+                        <Rectangle Width="4" Height="30" RadiusX="2" RadiusY="2" Fill="{StaticResource WaveformGradient}" Opacity="0.42" Margin="3,0" />
+                        <Rectangle Width="4" Height="16" RadiusX="2" RadiusY="2" Fill="{StaticResource WaveformGradient}" Opacity="0.3" Margin="3,0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <UniformGrid Columns="3" Margin="0,16,0,0">
+                <Border Style="{StaticResource StatCardStyle}" Margin="0,0,8,0">
+                    <StackPanel>
+                        <TextBlock Text="CLIPES" Style="{StaticResource OverlineText}" />
+                        <TextBlock Text="{Binding ClipsCount}" Style="{StaticResource H1Text}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource StatCardStyle}" Margin="0,0,8,0">
+                    <StackPanel>
+                        <TextBlock Text="FAVORITOS" Style="{StaticResource OverlineText}" />
+                        <TextBlock Text="{Binding FavoriteCount}" Style="{StaticResource H1Text}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource StatCardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="ARMAZENAMENTO" Style="{StaticResource OverlineText}" />
+                        <TextBlock Text="{Binding TotalSizeLabel}" Style="{StaticResource H1Text}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <Grid Margin="0,24,0,0">
+                <TextBlock Text="Recentes" Style="{StaticResource H2Text}" VerticalAlignment="Center" />
+                <Button HorizontalAlignment="Right"
+                        Style="{StaticResource LinkButton}"
+                        Command="{Binding OpenLibraryCommand}"
+                        Content="Ver biblioteca →" />
+            </Grid>
+
+            <ItemsControl ItemsSource="{Binding RecentClips}" Margin="0,10,0,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <controls:ClipCard ClipItem="{Binding}" Margin="0,0,0,8" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Border Style="{StaticResource CardStyle}"
+                    Margin="0,10,0,0"
+                    Visibility="{Binding HasClips, Converter={StaticResource InverseBoolToVisibility}}">
+                <StackPanel HorizontalAlignment="Center" Margin="0,14">
+                    <Path Data="{StaticResource IconWave}"
+                          Fill="{StaticResource MutedBrush}"
+                          Width="28"
+                          Height="28"
+                          Stretch="Uniform"
+                          HorizontalAlignment="Center"
+                          Opacity="0.7" />
+                    <TextBlock Text="Nenhum clipe ainda"
+                               Style="{StaticResource H3Text}"
+                               HorizontalAlignment="Center"
+                               Margin="0,12,0,0" />
+                    <TextBlock Text="Quando você capturar algo, ele aparece aqui."
+                               Style="{StaticResource BodyMutedText}"
+                               HorizontalAlignment="Center"
+                               Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

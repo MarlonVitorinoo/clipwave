@@ -17,7 +17,7 @@ You can expect an acknowledgement within a few days and a public disclosure coor
 
 ## Scope
 
-Relevant areas: Electron main/preload boundaries, the local event API (port 47100), file handling of clips and thumbnails, and auto-update or installer integrity. Out of scope: vulnerabilities that require an already-compromised machine, or issues in third-party dependencies that have no impact on Clipwave (report those upstream).
+Relevant areas: the WPF shell and MVVM boundaries, the local event API (port 47100), file handling of clips and thumbnails, and installer integrity. Out of scope: vulnerabilities that require an already-compromised machine, or issues in third-party dependencies that have no impact on Clipwave (report those upstream).
 
 ## Good practices for users
 

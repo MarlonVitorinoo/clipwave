@@ -1,0 +1,84 @@
+<UserControl x:Class="Clipwave.App.Controls.ClipCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Clipwave.App.Controls"
+             x:Name="Root">
+    <Border Background="{StaticResource SurfaceBrush}"
+            BorderBrush="{StaticResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="16"
+            Padding="12">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Button Grid.Column="0"
+                    Width="112"
+                    Height="64"
+                    Style="{StaticResource ThumbButton}"
+                    Command="{Binding OpenCommand, ElementName=Root}"
+                    CommandParameter="{Binding ClipItem, ElementName=Root}"
+                    ToolTip="Abrir clipe">
+                <Grid>
+                    <Border CornerRadius="10">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#2B2350" Offset="0" />
+                                <GradientStop Color="#12384A" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+                    <Path Data="{StaticResource IconPlay}"
+                          Fill="#FFFFFF"
+                          Width="18"
+                          Height="18"
+                          Stretch="Uniform"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          Opacity="0.92" />
+                </Grid>
+            </Button>
+
+            <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding ClipItem.Title, ElementName=Root}"
+                           Style="{StaticResource H3Text}"
+                           TextTrimming="CharacterEllipsis" />
+                <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                    <TextBlock Text="{Binding ClipItem.Game, ElementName=Root}" Style="{StaticResource BodyMutedText}" />
+                    <TextBlock Text="  •  " Foreground="{StaticResource MutedBrush}" FontSize="12" />
+                    <TextBlock Text="{Binding ClipItem.CreatedAt, ElementName=Root, StringFormat='{}{0:dd MMM yyyy, HH:mm}'}"
+                               Style="{StaticResource BodyMutedText}" />
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <controls:IconButton Icon="{StaticResource IconStar}"
+                                     ToolTip="Favoritar"
+                                     AutomationProperties.Name="Favoritar"
+                                     Visibility="{Binding ToggleFavoriteCommand, ElementName=Root, Converter={StaticResource NullToVisibility}}"
+                                     Command="{Binding ToggleFavoriteCommand, ElementName=Root}"
+                                     CommandParameter="{Binding ClipItem, ElementName=Root}">
+                    <controls:IconButton.Style>
+                        <Style TargetType="{x:Type controls:IconButton}" BasedOn="{StaticResource IconButtonStyle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ClipItem.Favorite, ElementName=Root}" Value="True">
+                                    <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </controls:IconButton.Style>
+                </controls:IconButton>
+                <controls:IconButton Icon="{StaticResource IconTrash}"
+                                     ToolTip="Excluir"
+                                     AutomationProperties.Name="Excluir clipe"
+                                     Tag="danger"
+                                     Visibility="{Binding DeleteCommand, ElementName=Root, Converter={StaticResource NullToVisibility}}"
+                                     Command="{Binding DeleteCommand, ElementName=Root}"
+                                     CommandParameter="{Binding ClipItem, ElementName=Root}" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

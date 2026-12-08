@@ -1,0 +1,78 @@
+<UserControl x:Class="Clipwave.App.Views.OnboardingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="28">
+        <Border Style="{StaticResource CardStyle}"
+                MaxWidth="640"
+                VerticalAlignment="Center"
+                HorizontalAlignment="Center"
+                CornerRadius="24"
+                Padding="36">
+            <StackPanel>
+                <Path Data="{StaticResource IconWave}"
+                      Fill="{StaticResource AccentGradient}"
+                      Width="44"
+                      Height="44"
+                      Stretch="Uniform"
+                      HorizontalAlignment="Center" />
+
+                <StackPanel Margin="0,26,0,0" Visibility="{Binding Step, Converter={StaticResource EqualsToVisibility}, ConverterParameter=0}">
+                    <TextBlock Text="Bem-vindo ao Clipwave" Style="{StaticResource H1Text}" HorizontalAlignment="Center" />
+                    <TextBlock Text="Capture, auto-clipe, organize e edite seus melhores momentos de gameplay - tudo em um app nativo Windows, sem webview."
+                               Style="{StaticResource BodyMutedText}"
+                               TextWrapping="Wrap"
+                               TextAlignment="Center"
+                               Margin="0,10,0,0" />
+                </StackPanel>
+
+                <StackPanel Margin="0,26,0,0" Visibility="{Binding Step, Converter={StaticResource EqualsToVisibility}, ConverterParameter=1}">
+                    <Path Data="{StaticResource IconShield}"
+                          Fill="{StaticResource CyanBrush}"
+                          Width="30"
+                          Height="30"
+                          Stretch="Uniform"
+                          HorizontalAlignment="Center"
+                          Margin="0,0,0,14" />
+                    <TextBlock Text="Local-first, de verdade" Style="{StaticResource H1Text}" HorizontalAlignment="Center" />
+                    <TextBlock Text="Seus clipes ficam na sua máquina (D:\Clipwave por padrão), nunca em uma nuvem de terceiros. A API de eventos escuta apenas em localhost."
+                               Style="{StaticResource BodyMutedText}"
+                               TextWrapping="Wrap"
+                               TextAlignment="Center"
+                               Margin="0,10,0,0" />
+                </StackPanel>
+
+                <StackPanel Margin="0,26,0,0" Visibility="{Binding Step, Converter={StaticResource EqualsToVisibility}, ConverterParameter=2}">
+                    <Path Data="{StaticResource IconCheck}"
+                          Fill="{StaticResource CyanBrush}"
+                          Width="30"
+                          Height="30"
+                          Stretch="Uniform"
+                          HorizontalAlignment="Center"
+                          Margin="0,0,0,14" />
+                    <TextBlock Text="Tudo pronto" Style="{StaticResource H1Text}" HorizontalAlignment="Center" />
+                    <TextBlock Text="A fundação nativa está de pé: navegação, biblioteca, configurações e armazenamento seguro. Captura e replay buffer chegam nas próximas etapas."
+                               Style="{StaticResource BodyMutedText}"
+                               TextWrapping="Wrap"
+                               TextAlignment="Center"
+                               Margin="0,10,0,0" />
+                </StackPanel>
+
+                <TextBlock Text="{Binding StepLabel}"
+                           Style="{StaticResource CaptionText}"
+                           HorizontalAlignment="Center"
+                           Margin="0,28,0,0" />
+
+                <Grid Margin="0,12,0,0">
+                    <Button HorizontalAlignment="Left"
+                            Style="{StaticResource GhostButton}"
+                            Command="{Binding BackCommand}"
+                            Content="Voltar" />
+                    <Button HorizontalAlignment="Right"
+                            Style="{StaticResource PrimaryButton}"
+                            Command="{Binding NextCommand}"
+                            Content="{Binding NextLabel}" />
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

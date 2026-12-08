@@ -1,0 +1,46 @@
+<UserControl x:Class="Clipwave.App.Controls.ToastHost"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:services="clr-namespace:Clipwave.App.Services"
+             x:Name="Root">
+    <ItemsControl ItemsSource="{Binding ItemsSource, ElementName=Root}" IsHitTestVisible="False">
+        <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type services:Toast}">
+                <Border Margin="0,8,0,0"
+                        MaxWidth="380"
+                        Background="{StaticResource SurfaceRaisedBrush}"
+                        BorderBrush="{StaticResource BorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="12,10">
+                    <Border.Effect>
+                        <DropShadowEffect Color="#000000" BlurRadius="18" ShadowDepth="2" Opacity="0.45" />
+                    </Border.Effect>
+                    <StackPanel Orientation="Horizontal">
+                        <Border x:Name="Accent"
+                                Width="4"
+                                CornerRadius="2"
+                                Background="{StaticResource CyanBrush}"
+                                Margin="0,0,10,0" />
+                        <TextBlock Text="{Binding Message}"
+                                   TextWrapping="Wrap"
+                                   FontSize="12"
+                                   Foreground="{StaticResource TextBrush}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding Kind}" Value="Success">
+                        <Setter TargetName="Accent" Property="Background" Value="{StaticResource CyanBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Kind}" Value="Warning">
+                        <Setter TargetName="Accent" Property="Background" Value="{StaticResource AmberBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Kind}" Value="Error">
+                        <Setter TargetName="Accent" Property="Background" Value="{StaticResource CoralBrush}" />
+                    </DataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

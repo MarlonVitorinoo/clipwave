@@ -2,12 +2,13 @@
 
 > Capture the wave.
 
-Clipwave é um app desktop open-source (Windows) para **capturar, auto-clipar, organizar e editar clipes de gameplay** em um só lugar. A inspiração é a categoria de apps como o Medal.tv, mas todo o código é original.
+Clipwave é um app desktop **nativo Windows** (C#/.NET + WPF) para **capturar, auto-clipar, organizar e editar clipes de gameplay** em um só lugar. A inspiração é a categoria de apps como o Medal.tv, mas todo o código é original.
 
-Este repositório está na fundação: a estrutura Electron + React existe, as telas reais vêm a seguir.
+A fundação nativa está de pé: shell WPF com tema próprio, navegação MVVM, biblioteca, configurações e armazenamento local-first. Captura e replay buffer vêm nas próximas etapas.
 
 ## Por que Clipwave
 
+- **Nativo Windows, sem webview**: UI em XAML/WPF de verdade, não um navegador disfarçado de app.
 - **Local-first**: seus clipes ficam na sua máquina, não em uma nuvem de terceiros.
 - **Auto-clip**: momentos interessantes são detectados por eventos do jogo (API local de eventos) em vez de você apertar o atalho tarde demais.
 - **Replay buffer**: grava em loop e salva só os últimos segundos quando algo acontece.
@@ -15,10 +16,10 @@ Este repositório está na fundação: a estrutura Electron + React existe, as t
 
 ## Features planejadas
 
-- [ ] Captura de tela e áudio com seleção de fonte
+- [ ] Captura de tela e áudio com seleção de fonte (Windows Graphics Capture + Media Foundation)
 - [ ] Replay buffer com atalho global
 - [ ] Auto-clip por eventos de jogo (API local na porta 47100)
-- [ ] Biblioteca de clipes com thumbnails, tags e busca
+- [x] Biblioteca de clipes com índice, filtros e busca
 - [ ] Editor leve: trim, crop, velocidade e export
 - [ ] Compartilhamento local (abrir pasta, copiar link do arquivo)
 
@@ -28,54 +29,49 @@ Detalhes de prioridade em [docs/ROADMAP.md](docs/ROADMAP.md).
 
 | Camada | Tecnologia |
 | --- | --- |
-| Shell desktop | Electron |
-| Build | electron-vite + Vite |
-| UI | React 18 + TypeScript (strict) |
-| Estado | Zustand |
-| Validação | Zod |
-| Ícones | lucide-react |
-| Tipografia | Space Grotesk + Inter (@fontsource) |
-| Vídeo | ffmpeg-static |
-| Testes | Vitest |
-| Empacotamento | electron-builder (NSIS + portable) |
+| Runtime | .NET 8 (LTS), C# 12 |
+| UI | WPF + XAML, MVVM com CommunityToolkit.Mvvm |
+| Composição | Microsoft.Extensions.DependencyInjection |
+| Captura (planejada) | ScreenRecorderLib (Windows Graphics Capture) + Media Foundation |
+| Áudio (planejado) | NAudio (WASAPI) |
+| Persistência | System.Text.Json (settings + índice de clipes) |
+| Testes | xUnit |
+| Empacotamento | MSIX/WiX (a definir) |
 
 ## Comandos
 
+Requisito: .NET 8 SDK no Windows.
+
 ```powershell
-npm install
-npm run dev        # app em modo desenvolvimento
-npm run build      # build de produção em out/
-npm run typecheck  # TypeScript strict dos dois projetos
-npm test           # Vitest
-npm run dist       # instalador NSIS + portable
+./scripts/dev.ps1     # roda o app
+./scripts/build.ps1   # dotnet build Clipwave.sln -c Debug
+./scripts/test.ps1    # dotnet test
+
+# ou direto:
+dotnet build Clipwave.sln -c Debug
+dotnet run --project src/Clipwave.App
+dotnet test
 ```
 
-Em Windows, os scripts em `scripts/` já configuram caches e TEMP fora do disco do sistema:
+Os scripts em `scripts/` configuram caches e TEMP fora do disco do sistema (`scripts/env.ps1`).
 
-```powershell
-./scripts/dev.ps1
-./scripts/build.ps1
-./scripts/test.ps1
+## Estrutura
+
+```text
+src/Clipwave.App     shell WPF: janela, views, viewmodels, controles, tema, serviços
+src/Clipwave.Core    domínio puro: modelos, settings, índice de clipes, paths, logging
+tests/Clipwave.Tests testes xUnit do Core
+docs                 arquitetura, design e roadmap
+scripts              env/build/dev/test (PowerShell)
 ```
 
 ## Privacidade
 
 Clipwave é local-first: clipes, thumbnails, logs e configurações ficam em `D:\Clipwave` (ou no diretório definido por `CLIPWAVE_DATA_DIR`). Nada é enviado para servidores por padrão. A API de eventos escuta apenas em localhost.
 
-## Estrutura
-
-```text
-src/main       processo principal (janela, serviços, captura)
-src/preload    ponte segura para o renderer
-src/renderer   UI React
-src/shared     tipos, constantes e canais IPC
-docs           arquitetura, roadmap e design
-tests          testes Vitest
-```
-
 ## English summary
 
-Clipwave is an open-source Windows desktop app for capturing, auto-clipping, organizing and editing gameplay clips. It is local-first, built with Electron, electron-vite, React 18 and TypeScript (strict), and packaged with electron-builder. This initial commit is the project foundation: app shell, shared types, design tokens and tooling.
+Clipwave is an open-source **native Windows** desktop app for capturing, auto-clipping, organizing and editing gameplay clips. It is local-first, built with C#/.NET 8 and WPF (XAML, no webview), MVVM via CommunityToolkit.Mvvm, and JSON persistence. Capture will use Windows Graphics Capture and Media Foundation. This stage ships the native foundation: themed shell, navigation, library, settings and storage.
 
 ## Licença
 

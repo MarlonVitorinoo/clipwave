@@ -1,10 +1,21 @@
-node_modules/
+# .NET build output
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.DotSettings.user
+
+# test scratch and results
 .test-tmp/
-out/
-dist/
-*.tsbuildinfo
+TestResults/
+
+# tooling / packaged output
+tools/
+artifacts/
+publish/
+
+# misc
 *.log
-.env
-.env.*
-.DS_Store
 Thumbs.db
+.DS_Store
