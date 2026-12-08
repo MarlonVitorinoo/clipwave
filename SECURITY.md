@@ -6,7 +6,7 @@ Clipwave is in early development. Only the latest release and the `main` branch 
 
 ## Reporting a vulnerability
 
-Please do not open a public issue. Report privately through GitHub Security Advisories ("Report a vulnerability" on the repository's Security tab) with:
+Please do not open a public issue. Report privately through GitHub Security Advisories ("Report a vulnerability" on the repository's Security tab), handled by the maintainer Marlon Vitorino (JapaFlow Studio), with:
 
 - affected version or commit,
 - steps to reproduce,

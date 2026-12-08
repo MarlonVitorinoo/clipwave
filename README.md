@@ -77,6 +77,10 @@ Clipwave é local-first: clipes, thumbnails, logs e configurações ficam em `D:
 
 Clipwave is an open-source **native Windows** desktop app for capturing, auto-clipping, organizing and editing gameplay clips. It is local-first, built with C#/.NET 8 and WPF (XAML, no webview), MVVM via CommunityToolkit.Mvvm, and JSON persistence. Capture uses Windows Graphics Capture and Media Foundation, with a disk-backed replay buffer, audio/event auto-clip, global hotkeys and a tray icon; ffmpeg (fetched into `tools/ffmpeg`) cuts the saved replays.
 
+## Criador / Author
+
+**Marlon Vitorino** - fundador do JapaFlow Studio, criador do Clipwave.
+
 ## Licença
 
 MIT © JapaFlow Studio

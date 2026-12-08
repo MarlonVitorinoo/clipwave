@@ -24,7 +24,7 @@ This applies to issues, pull requests, discussions, commits and any other projec
 
 ## Enforcement
 
-Maintainers may edit or remove content, and may warn, temporarily ban or permanently ban contributors who break this code. Report problems to the maintainers through the repository's contact channel; reports are handled confidentially.
+Maintainers may edit or remove content, and may warn, temporarily ban or permanently ban contributors who break this code. Report problems to the maintainer, Marlon Vitorino (JapaFlow Studio), through the repository's contact channel; reports are handled confidentially.
 
 ## Attribution
 
