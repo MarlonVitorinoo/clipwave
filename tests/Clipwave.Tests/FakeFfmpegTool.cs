@@ -21,6 +21,21 @@ internal sealed class FakeFfmpegTool : IFfmpegTool
     public Task TrimAsync(string input, string output, TimeSpan start, TimeSpan duration, CancellationToken cancellationToken = default) =>
         Task.CompletedTask;
 
+    public Task TrimPreciseAsync(string input, string output, TimeSpan start, TimeSpan duration, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task ChangeSpeedAsync(string input, string output, double speed, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task SetVolumeAsync(string input, string output, double volumeDb, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task MuteAudioAsync(string input, string output, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task ExportMp4Async(string input, string output, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
     public Task ExtractTailAsync(string input, string output, TimeSpan window, TimeSpan endOffset = default, CancellationToken cancellationToken = default) =>
         Task.CompletedTask;
 

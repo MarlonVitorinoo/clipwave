@@ -28,14 +28,17 @@ public sealed class ClipStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task Add_BuildsSafeFileName()
+    public async Task Add_BuildsSafeFileNameInsideGameFolder()
     {
         var store = NewStore();
 
         var clip = await Add(store, "Séíx's Game: Ação! (2024)", trigger: ClipTrigger.AutoEvent);
 
-        Assert.Equal("seix-s-game-acao-2024_2024-05-06_07-08-09_auto-event.mp4", clip.FileName);
+        Assert.Equal(
+            Path.Combine("Séíx's Game- Ação! (2024)", "seix-s-game-acao-2024_2024-05-06_07-08-09_auto-event.mp4"),
+            clip.FileName);
         Assert.Equal(ClipTrigger.AutoEvent, clip.Trigger);
+        Assert.Equal("Séíx's Game: Ação! (2024)", clip.Game);
         Assert.True(File.Exists(Path.Combine(store.ClipsDirectory, clip.FileName)));
         Assert.Equal("video", await File.ReadAllTextAsync(Path.Combine(store.ClipsDirectory, clip.FileName)));
     }
@@ -48,6 +51,8 @@ public sealed class ClipStoreTests : IDisposable
         var first = await Add(store, "Valorant");
         var second = await Add(store, "Valorant");
 
+        Assert.StartsWith(Path.Combine("Valorant", ""), first.FileName);
+        Assert.Equal(Path.GetDirectoryName(first.FileName), Path.GetDirectoryName(second.FileName));
         Assert.EndsWith("_manual.mp4", first.FileName);
         Assert.EndsWith("_manual-2.mp4", second.FileName);
     }
@@ -61,7 +66,8 @@ public sealed class ClipStoreTests : IDisposable
             new ClipDraft { Title = "Clip", Ext = "../MKV" },
             new MemoryStream(new byte[] { 1, 2, 3 }));
 
-        Assert.StartsWith("clip_2024-05-06_07-08-09_manual", clip.FileName);
+        Assert.Equal(ClipMeta.UnnamedGame, Path.GetDirectoryName(clip.FileName));
+        Assert.StartsWith("clip_2024-05-06_07-08-09_manual", Path.GetFileName(clip.FileName));
         Assert.EndsWith(".mkv", clip.FileName);
         Assert.Equal(3, clip.SizeBytes);
     }
@@ -124,6 +130,8 @@ public sealed class ClipStoreTests : IDisposable
         Assert.True(await store.DeleteAsync(clip.Id));
         Assert.False(await store.DeleteAsync(clip.Id));
         Assert.False(File.Exists(file));
+        Assert.False(Directory.Exists(Path.GetDirectoryName(file)));
+        Assert.True(Directory.Exists(store.ClipsDirectory));
         Assert.Null(store.Get(clip.Id));
         Assert.Equal(0, store.List().Total);
     }
@@ -161,7 +169,7 @@ public sealed class ClipStoreTests : IDisposable
         await Add(store, "Minecraft");
         await Add(store, "");
 
-        Assert.Equal(new[] { "Minecraft", "Valorant" }, store.ListGames());
+        Assert.Equal(new[] { "Minecraft", ClipMeta.UnnamedGame, "Valorant" }, store.ListGames());
     }
 
     [Fact]
@@ -239,6 +247,9 @@ public sealed class ClipStoreTests : IDisposable
     [Theory]
     [InlineData("""{ "id": "abc", "fileName": "safe.mp4", "title": "t", "thumbnailFile": "../victim.jpg" }""")]
     [InlineData("""{ "id": "../evil", "fileName": "safe.mp4", "title": "t" }""")]
+    [InlineData("""{ "id": "abc", "fileName": "..\\victim.mp4", "title": "t" }""")]
+    [InlineData("""{ "id": "abc", "fileName": "C:\\victim.mp4", "title": "t" }""")]
+    [InlineData("""{ "id": "abc", "fileName": "Valorant\\..\\..\\victim.mp4", "title": "t" }""")]
     public async Task Index_WithTraversalNames_IsQuarantined(string entry)
     {
         Directory.CreateDirectory(_dir.Sub("clips"));
@@ -255,6 +266,116 @@ public sealed class ClipStoreTests : IDisposable
         Assert.Single(Directory.GetFiles(_dir.Sub(""), "clips.json.corrupt-*"));
         await store.DeleteAsync("abc");
         Assert.True(File.Exists(victim));
+    }
+
+    [Theory]
+    [InlineData("Valorant", "Valorant")]
+    [InlineData("  Counter-Strike 2  ", "Counter-Strike 2")]
+    [InlineData("Ação 2", "Ação 2")]
+    [InlineData("A/B:C*D?E\"F<G>H|I", "A-B-C-D-E-F-G-H-I")]
+    [InlineData("CON", "CON_")]
+    [InlineData("con", "con_")]
+    [InlineData("PRN.txt", "PRN_.txt")]
+    [InlineData("Game...", "Game")]
+    [InlineData("", ClipMeta.UnnamedGame)]
+    [InlineData("   ", ClipMeta.UnnamedGame)]
+    [InlineData("...", ClipMeta.UnnamedGame)]
+    public void GameFolderName_Sanitizes(string input, string expected) =>
+        Assert.Equal(expected, ClipStore.GameFolderName(input));
+
+    [Fact]
+    public void GameFolderName_CapsLength()
+    {
+        var name = ClipStore.GameFolderName(new string('a', 80));
+
+        Assert.Equal(60, name.Length);
+    }
+
+    [Fact]
+    public async Task Add_ReusesFolderIgnoringCase()
+    {
+        var store = NewStore();
+
+        var first = await Add(store, "Valorant");
+        var second = await Add(store, "valorant");
+
+        Assert.Equal(Path.GetDirectoryName(first.FileName), Path.GetDirectoryName(second.FileName));
+        Assert.Single(Directory.GetDirectories(_dir.Sub("clips")));
+    }
+
+    [Fact]
+    public async Task Boot_MigratesLooseClipsIntoGameFolders_Idempotently()
+    {
+        Directory.CreateDirectory(_dir.Sub("clips"));
+        Directory.CreateDirectory(_dir.Sub("thumbnails"));
+        await File.WriteAllTextAsync(_dir.Sub("clips", "a.mp4"), "a");
+        await File.WriteAllTextAsync(_dir.Sub("clips", "b.mp4"), "b");
+        await File.WriteAllTextAsync(_dir.Sub("clips.json"), """
+            { "version": 1, "clips": [
+              { "id": "one", "fileName": "a.mp4", "title": "A", "game": "Valorant" },
+              { "id": "two", "fileName": "b.mp4", "title": "B" },
+              { "id": "three", "fileName": "missing.mp4", "title": "C", "game": "Ghost" }
+            ] }
+            """);
+
+        var store = NewStore();
+
+        var one = store.Get("one")!;
+        Assert.Equal(Path.Combine("Valorant", "a.mp4"), one.FileName);
+        Assert.True(File.Exists(Path.Combine(store.ClipsDirectory, one.FileName)));
+        Assert.False(File.Exists(_dir.Sub("clips", "a.mp4")));
+        // Old entries have no capture metadata: labels stay empty instead of throwing.
+        Assert.Null(one.QualityLabel);
+        Assert.Null(one.ResolutionLabel);
+
+        var two = store.Get("two")!;
+        Assert.Equal(Path.Combine(ClipMeta.UnnamedGame, "b.mp4"), two.FileName);
+        Assert.Equal(ClipMeta.UnnamedGame, two.Game);
+
+        // A missing file must not break the boot or fabricate a path.
+        Assert.Equal("missing.mp4", store.Get("three")!.FileName);
+
+        var reopened = NewStore();
+        Assert.Equal(one.FileName, reopened.Get("one")!.FileName);
+        Assert.Equal(two.FileName, reopened.Get("two")!.FileName);
+        Assert.Equal(2, Directory.GetDirectories(_dir.Sub("clips")).Length);
+    }
+
+    [Fact]
+    public async Task Boot_MigrationDedupesInsideFolderWithoutOverwriting()
+    {
+        Directory.CreateDirectory(_dir.Sub("clips", "Valorant"));
+        Directory.CreateDirectory(_dir.Sub("thumbnails"));
+        await File.WriteAllTextAsync(_dir.Sub("clips", "a.mp4"), "loose");
+        await File.WriteAllTextAsync(_dir.Sub("clips", "Valorant", "a.mp4"), "existing");
+        await File.WriteAllTextAsync(_dir.Sub("clips.json"), """
+            { "version": 1, "clips": [
+              { "id": "one", "fileName": "a.mp4", "title": "A", "game": "Valorant" }
+            ] }
+            """);
+
+        var store = NewStore();
+
+        var migrated = store.Get("one")!;
+        Assert.Equal(Path.Combine("Valorant", "a-2.mp4"), migrated.FileName);
+        Assert.Equal("loose", await File.ReadAllTextAsync(Path.Combine(store.ClipsDirectory, migrated.FileName)));
+        Assert.Equal("existing", await File.ReadAllTextAsync(_dir.Sub("clips", "Valorant", "a.mp4")));
+    }
+
+    [Fact]
+    public async Task Update_GameMovesFileToNewFolder()
+    {
+        var store = NewStore();
+        var clip = await Add(store, "Valorant");
+        var oldPath = Path.Combine(store.ClipsDirectory, clip.FileName);
+
+        var updated = store.Update(clip.Id, new ClipUpdate { Game = "Minecraft" });
+
+        Assert.Equal(Path.Combine("Minecraft", Path.GetFileName(clip.FileName)), updated.FileName);
+        Assert.False(File.Exists(oldPath));
+        Assert.False(Directory.Exists(Path.Combine(store.ClipsDirectory, "Valorant")));
+        Assert.True(File.Exists(Path.Combine(store.ClipsDirectory, updated.FileName)));
+        Assert.Equal("Minecraft", NewStore().Get(clip.Id)!.Game);
     }
 
     /// <summary>Reads block until the test releases them: lets two adds really overlap.</summary>

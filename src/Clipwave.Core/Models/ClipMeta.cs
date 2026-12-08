@@ -1,11 +1,17 @@
+using System.Globalization;
+using System.Text.Json.Serialization;
+
 namespace Clipwave.Core.Models;
 
 public sealed class ClipMeta
 {
+    /// <summary>Folder name used when the game is unknown.</summary>
+    public const string UnnamedGame = "Sem jogo";
+
     /// <summary>URL-safe identifier; also the stem of the generated thumbnail.</summary>
     public string Id { get; set; } = "";
 
-    /// <summary>File name inside the clips directory (never a full path).</summary>
+    /// <summary>Path relative to the clips directory, e.g. <c>Valorant\clipwave_....mp4</c>.</summary>
     public string FileName { get; set; } = "";
 
     public string Title { get; set; } = "";
@@ -26,6 +32,63 @@ public sealed class ClipMeta
 
     public string? SourceName { get; set; }
     public int? AudioTracks { get; set; }
+
+    // Capture metadata, filled from an ffmpeg probe after the file is saved.
+    // Nullable so indexes written by older versions stay valid.
+    public double? Fps { get; set; }
+    public int? Width { get; set; }
+    public int? Height { get; set; }
+    public string? VideoCodec { get; set; }
+    public string? AudioCodec { get; set; }
+    public int? BitrateKbps { get; set; }
+
+    /// <summary><c>1920×1080</c> when both dimensions are known.</summary>
+    [JsonIgnore]
+    public string? ResolutionLabel => Width is > 0 && Height is > 0 ? $"{Width}×{Height}" : null;
+
+    /// <summary>Short badge, e.g. <c>1080p · 60 fps · 20 Mbps · H.264</c>; null without metadata.</summary>
+    [JsonIgnore]
+    public string? QualityLabel
+    {
+        get
+        {
+            var parts = new List<string>(4);
+            if (Height is > 0)
+            {
+                parts.Add($"{Height}p");
+            }
+
+            if (Fps is > 0)
+            {
+                parts.Add(string.Create(CultureInfo.InvariantCulture, $"{Fps.Value:0.##} fps"));
+            }
+
+            if (BitrateKbps is > 0)
+            {
+                parts.Add(BitrateKbps.Value >= 1000
+                    ? string.Create(CultureInfo.InvariantCulture, $"{BitrateKbps.Value / 1000.0:0.#} Mbps")
+                    : $"{BitrateKbps.Value} kbps");
+            }
+
+            if (!string.IsNullOrWhiteSpace(VideoCodec))
+            {
+                parts.Add(CodecLabel(VideoCodec!));
+            }
+
+            return parts.Count == 0 ? null : string.Join(" · ", parts);
+        }
+    }
+
+    private static string CodecLabel(string codec) => codec.Trim().ToLowerInvariant() switch
+    {
+        "h264" => "H.264",
+        "hevc" or "h265" => "H.265",
+        "av1" => "AV1",
+        "vp8" => "VP8",
+        "vp9" => "VP9",
+        "mpeg4" => "MPEG-4",
+        var other => other.ToUpperInvariant()
+    };
 }
 
 public sealed class ClipFilter
@@ -60,6 +123,12 @@ public sealed class ClipDraft
     public double? DurationSec { get; init; }
     public string? SourceName { get; init; }
     public int? AudioTracks { get; init; }
+    public double? Fps { get; init; }
+    public int? Width { get; init; }
+    public int? Height { get; init; }
+    public string? VideoCodec { get; init; }
+    public string? AudioCodec { get; init; }
+    public int? BitrateKbps { get; init; }
 
     /// <summary>Container extension without the dot; defaults to mp4.</summary>
     public string? Ext { get; init; }
@@ -76,4 +145,10 @@ public sealed class ClipUpdate
     public string? EventType { get; init; }
     public double? DurationSec { get; init; }
     public string? ThumbnailFile { get; init; }
+    public double? Fps { get; init; }
+    public int? Width { get; init; }
+    public int? Height { get; init; }
+    public string? VideoCodec { get; init; }
+    public string? AudioCodec { get; init; }
+    public int? BitrateKbps { get; init; }
 }
