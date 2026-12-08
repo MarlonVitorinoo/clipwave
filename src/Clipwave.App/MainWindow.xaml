@@ -13,6 +13,9 @@
         WindowStyle="None"
         ResizeMode="CanResize"
         Background="{StaticResource BgBrush}"
+        FontFamily="{StaticResource BodyFont}"
+        FontSize="13"
+        Foreground="{StaticResource TextBrush}"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display"
@@ -43,80 +46,145 @@
 
     <Border x:Name="WindowFrame"
             Background="{StaticResource BgBrush}"
-            BorderBrush="{StaticResource BorderBrush}"
+            BorderBrush="{StaticResource WindowBorderBrush}"
             BorderThickness="1">
         <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="48" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="236" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
 
-            <!-- custom title bar -->
-            <Grid x:Name="TitleBar" Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="220" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <!-- fixed sidebar: brand, nav, storage, local-first -->
+            <controls:SidebarRail Grid.Column="0"
+                                  ItemsSource="{Binding NavItems}"
+                                  SelectedItem="{Binding SelectedNav}" />
 
-                <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="22,0,0,0" VerticalAlignment="Center">
-                    <Path Data="{StaticResource IconWave}"
-                          Fill="{StaticResource AccentGradient}"
-                          Width="18"
-                          Height="16"
-                          Stretch="Uniform"
-                          VerticalAlignment="Center" />
-                    <TextBlock Text="CLIPWAVE"
-                               Margin="10,0,0,0"
-                               FontFamily="{StaticResource DisplayFont}"
-                               FontWeight="Bold"
-                               FontSize="13"
-                               Foreground="{StaticResource TextBrush}"
-                               VerticalAlignment="Center" />
-                </StackPanel>
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="64" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
-                    <controls:StatusPill IsRecording="{Binding State.IsRecording}" Label="{Binding State.StatusText}" />
-                </StackPanel>
+                <!-- contextual topbar doubles as the custom title bar -->
+                <Border Grid.Row="0"
+                        Background="#6B0B0A10"
+                        BorderBrush="{StaticResource BorderBrush}"
+                        BorderThickness="0,0,0,1"
+                        MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                    <Grid Margin="24,0,14,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,0,8,0" VerticalAlignment="Center">
-                    <controls:IconButton Icon="{StaticResource IconMinimize}" AutomationProperties.Name="Minimizar" Click="Minimize_Click" ToolTip="Minimizar" />
-                    <controls:IconButton x:Name="MaximizeButton" Icon="{StaticResource IconMaximize}" AutomationProperties.Name="Maximizar" Click="Maximize_Click" ToolTip="Maximizar" />
-                    <controls:IconButton Icon="{StaticResource IconClose}" AutomationProperties.Name="Fechar" Tag="danger" Click="Close_Click" ToolTip="Fechar" />
-                </StackPanel>
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding CurrentPageTitle}"
+                                   FontFamily="{StaticResource DisplayFont}"
+                                   FontSize="14.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,18,0" />
+
+                        <Grid Grid.Column="1"
+                              Width="340"
+                              Height="34"
+                              HorizontalAlignment="Left"
+                              VerticalAlignment="Center">
+                            <TextBox x:Name="GlobalSearch"
+                                     Style="{StaticResource SearchBoxStyle}"
+                                     Padding="30,7,54,7"
+                                     Tag="Buscar clipes, jogos, atalhos…"
+                                     IsEnabled="False"
+                                     AutomationProperties.Name="Busca global (indisponível nesta etapa)" />
+                            <Path Data="{StaticResource IconSearch}"
+                                  Fill="{StaticResource MetaBrush}"
+                                  Width="14"
+                                  Height="14"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Left"
+                                  VerticalAlignment="Center"
+                                  Margin="10,0,0,0"
+                                  IsHitTestVisible="False" />
+                            <Border HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    Margin="0,0,8,0"
+                                    Padding="4,2"
+                                    CornerRadius="4"
+                                    Background="{StaticResource WhiteWash}"
+                                    BorderBrush="{StaticResource BorderBrush}"
+                                    BorderThickness="1">
+                                <TextBlock Text="Ctrl K"
+                                           FontFamily="{StaticResource MonoFont}"
+                                           FontSize="9"
+                                           Foreground="{StaticResource MetaBrush}" />
+                            </Border>
+                        </Grid>
+
+                        <StackPanel Grid.Column="2"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center">
+                            <controls:StatusPill IsRecording="{Binding State.IsRecording}"
+                                                 Label="{Binding State.StatusText}"
+                                                 Margin="0,0,10,0" />
+
+                            <Button Style="{StaticResource PrimaryButton}"
+                                    Command="{Binding SaveClipCommand}"
+                                    MinHeight="30"
+                                    Padding="12,6"
+                                    AutomationProperties.Name="Salvar clipe">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconCheck}"
+                                          Fill="#FFFFFFFF"
+                                          Width="11"
+                                          Height="11"
+                                          Stretch="Uniform"
+                                          VerticalAlignment="Center" />
+                                    <TextBlock Text="Salvar clipe" Margin="7,0,0,0" FontSize="11.5" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+
+                            <Border Width="1"
+                                    Height="20"
+                                    Margin="12,0,8,0"
+                                    Background="{StaticResource BorderBrush}" />
+
+                            <Button Style="{StaticResource WindowButtonStyle}"
+                                    Click="Minimize_Click"
+                                    ToolTip="Minimizar"
+                                    AutomationProperties.Name="Minimizar">
+                                <Path Data="{StaticResource IconMinimize}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="11" Height="11" Stretch="Uniform" />
+                            </Button>
+                            <Button Style="{StaticResource WindowButtonStyle}"
+                                    Click="Maximize_Click"
+                                    ToolTip="Maximizar"
+                                    AutomationProperties.Name="Maximizar">
+                                <Path x:Name="MaximizeGlyph" Data="{StaticResource IconMaximize}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="11" Height="11" Stretch="Uniform" />
+                            </Button>
+                            <Button Style="{StaticResource WindowButtonStyle}"
+                                    Tag="danger"
+                                    Click="Close_Click"
+                                    ToolTip="Fechar"
+                                    AutomationProperties.Name="Fechar">
+                                <Path Data="{StaticResource IconClose}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="11" Height="11" Stretch="Uniform" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- page host with a 160ms fade/slide between views -->
+                <ContentControl x:Name="ContentHost"
+                                Grid.Row="1"
+                                Content="{Binding CurrentView}"
+                                Focusable="False">
+                    <ContentControl.RenderTransform>
+                        <TranslateTransform Y="0" />
+                    </ContentControl.RenderTransform>
+                </ContentControl>
             </Grid>
 
-            <!-- body: rail + content -->
-            <Grid Grid.Row="1">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="220" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <controls:SidebarRail Grid.Column="0"
-                                      ItemsSource="{Binding NavItems}"
-                                      SelectedItem="{Binding SelectedNav}"
-                                      Margin="14,10,10,18" />
-
-                <Grid Grid.Column="1" Margin="14,6,22,22">
-                    <Ellipse Width="620"
-                             Height="620"
-                             HorizontalAlignment="Right"
-                             VerticalAlignment="Top"
-                             Margin="0,-320,-240,0"
-                             IsHitTestVisible="False">
-                        <Ellipse.Fill>
-                            <RadialGradientBrush>
-                                <GradientStop Color="#1F8B5CF6" Offset="0" />
-                                <GradientStop Color="#008B5CF6" Offset="1" />
-                            </RadialGradientBrush>
-                        </Ellipse.Fill>
-                    </Ellipse>
-                    <ContentControl Content="{Binding CurrentView}" />
-                </Grid>
-            </Grid>
-
-            <controls:ToastHost Grid.Row="1"
+            <controls:ToastHost Grid.Column="1"
                                 ItemsSource="{Binding Notifications.Items}"
                                 HorizontalAlignment="Right"
                                 VerticalAlignment="Bottom"

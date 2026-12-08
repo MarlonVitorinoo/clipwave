@@ -77,6 +77,9 @@ public partial class HomeViewModel : ObservableObject
     private void ToggleBuffer() => Capture.ToggleBuffer();
 
     [RelayCommand]
+    private void ToggleAutoClip() => Capture.ToggleAutoClip();
+
+    [RelayCommand]
     private async Task SaveClip() => await Capture.SaveClipAsync(ClipTrigger.Manual);
 
     [RelayCommand]

@@ -2,75 +2,158 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Name="Root">
-    <Grid>
+    <Grid Background="{StaticResource SidebarGradient}" Margin="14,20,14,16">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-                <ListBox Grid.Row="0"
+        <!-- brand -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="8,2,8,26">
+            <Border Width="30" Height="30" CornerRadius="9" Background="{StaticResource BrandGradient}">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="24" ShadowDepth="8" Direction="270" Opacity="0.55" Color="#FF8B5CF6" />
+                </Border.Effect>
+                <Path Data="{StaticResource IconWave}"
+                      Fill="#FFFFFFFF"
+                      Width="17"
+                      Height="13"
+                      Stretch="Uniform"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center" />
+            </Border>
+            <TextBlock Text="clipwave"
+                       Margin="10,0,0,0"
+                       FontFamily="{StaticResource DisplayFont}"
+                       FontWeight="SemiBold"
+                       FontSize="16.5"
+                       Foreground="{StaticResource TextBrush}"
+                       VerticalAlignment="Center" />
+        </StackPanel>
+
+        <!-- navigation -->
+        <ListBox Grid.Row="1"
                  Style="{StaticResource NavListStyle}"
                  AutomationProperties.Name="Navegação principal"
                  ItemsSource="{Binding ItemsSource, ElementName=Root}"
                  SelectedItem="{Binding SelectedItem, ElementName=Root}">
             <ListBox.ItemTemplate>
                 <DataTemplate>
-                    <Grid>
-                        <Border x:Name="Indicator"
-                                Width="3"
-                                Margin="5,10"
-                                HorizontalAlignment="Left"
-                                CornerRadius="2"
-                                Background="{StaticResource AccentGradient}"
-                                Opacity="0" />
-                        <StackPanel Orientation="Horizontal" Margin="16,0,0,0">
-                            <Path Data="{Binding Icon}"
-                                  Fill="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=Foreground}"
-                                  Width="17"
-                                  Height="17"
-                                  Stretch="Uniform"
-                                  VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding Title}"
-                                       Margin="12,0,0,0"
-                                       FontSize="13"
-                                       FontWeight="SemiBold"
-                                       VerticalAlignment="Center" />
-                        </StackPanel>
+                    <Grid Margin="12,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Path x:Name="Glyph"
+                              Grid.Column="0"
+                              Data="{Binding Icon}"
+                              Fill="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=Foreground}"
+                              Width="17"
+                              Height="17"
+                              Stretch="Uniform"
+                              VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding Title}"
+                                   Margin="11,0,0,0"
+                                   FontFamily="{StaticResource BodyFont}"
+                                   FontSize="12.5"
+                                   FontWeight="Medium"
+                                   VerticalAlignment="Center" />
+                        <Border x:Name="Soon"
+                                Grid.Column="2"
+                                Background="{StaticResource WhiteWash}"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="5"
+                                Padding="5,1"
+                                VerticalAlignment="Center"
+                                Visibility="Collapsed">
+                            <TextBlock Text="em breve"
+                                       FontSize="9"
+                                       Foreground="{StaticResource MetaBrush}" />
+                        </Border>
                     </Grid>
                     <DataTemplate.Triggers>
                         <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                            <Setter TargetName="Indicator" Property="Opacity" Value="1" />
+                            <Setter TargetName="Glyph" Property="Fill" Value="{StaticResource VioletSoftBrush}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Enabled}" Value="False">
+                            <Setter TargetName="Soon" Property="Visibility" Value="Visible" />
                         </DataTrigger>
                     </DataTemplate.Triggers>
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
 
-        <Border Grid.Row="1"
-                Margin="4,12,4,0"
-                Padding="16"
-                CornerRadius="16"
-                Background="{StaticResource SurfaceBrush}"
-                BorderBrush="{StaticResource BorderBrush}"
-                BorderThickness="1">
+        <!-- storage -->
+        <Border Grid.Row="3"
+                Margin="0,12,0,0"
+                CornerRadius="14"
+                Padding="12"
+                BorderThickness="1"
+                BorderBrush="{StaticResource BorderBrush}">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#B3211C30" Offset="0" />
+                    <GradientStop Color="#CC171222" Offset="1" />
+                </LinearGradientBrush>
+            </Border.Background>
             <StackPanel>
                 <StackPanel Orientation="Horizontal">
-                    <Path Data="{StaticResource IconWave}"
-                          Fill="{StaticResource AccentGradient}"
-                          Width="16"
-                          Height="16"
-                          Stretch="Uniform" />
-                    <TextBlock Text="CLIPWAVE"
-                               Margin="8,0,0,0"
-                               FontFamily="{StaticResource DisplayFont}"
-                               FontWeight="Bold"
-                               FontSize="12"
-                               Foreground="{StaticResource TextBrush}" />
+                    <Path Data="{StaticResource IconDisk}"
+                          Fill="{StaticResource MetaBrush}"
+                          Width="13"
+                          Height="13"
+                          Stretch="Uniform"
+                          VerticalAlignment="Center" />
+                    <TextBlock Text="Armazenamento"
+                               Margin="6,0,0,0"
+                               FontSize="10.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource MutedBrush}"
+                               VerticalAlignment="Center" />
                 </StackPanel>
-                <TextBlock Text="Captura nativa • local-first"
-                           Margin="0,6,0,0"
-                           Style="{StaticResource CaptionText}" />
+                <TextBlock Text="{Binding DataContext.ClipsPath, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                           Margin="0,8,0,0"
+                           FontFamily="{StaticResource MonoFont}"
+                           FontSize="9.5"
+                           Foreground="{StaticResource MetaBrush}"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip="{Binding DataContext.ClipsPath, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                <Button Style="{StaticResource LinkButton}"
+                        Content="Abrir pasta"
+                        HorizontalAlignment="Left"
+                        Margin="0,4,0,0"
+                        FontSize="10.5"
+                        Command="{Binding DataContext.OpenDataFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                        AutomationProperties.Name="Abrir pasta dos clipes" />
             </StackPanel>
         </Border>
+
+        <!-- local-first note -->
+        <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="5,12,5,2">
+            <Path Data="{StaticResource IconShield}"
+                  Fill="{StaticResource CyanBrush}"
+                  Width="14"
+                  Height="14"
+                  Stretch="Uniform"
+                  VerticalAlignment="Top"
+                  Margin="0,1,0,0"
+                  Opacity="0.85" />
+            <StackPanel Margin="9,0,0,0">
+                <TextBlock Text="Local-first · sem conta"
+                           FontSize="10.5"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource MutedBrush}" />
+                <TextBlock Text="Seus clipes ficam neste PC."
+                           FontSize="10"
+                           Foreground="{StaticResource MetaBrush}"
+                           Margin="0,1,0,0" />
+            </StackPanel>
+        </StackPanel>
     </Grid>
 </UserControl>
