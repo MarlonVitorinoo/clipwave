@@ -1,0 +1,29 @@
+appId: studio.japaflow.clipwave
+productName: Clipwave
+copyright: Copyright (c) 2026 JapaFlow Studio
+
+directories:
+  output: dist
+  buildResources: build
+
+files:
+  - out/**
+  - package.json
+  - '!**/*.map'
+
+asar: true
+
+win:
+  target:
+    - nsis
+    - portable
+  # icon: build/icon.ico # enable once the icon exists
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: ${name}-${version}-setup.${ext}
+
+portable:
+  artifactName: ${name}-${version}-portable.${ext}
