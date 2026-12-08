@@ -130,6 +130,7 @@ public sealed class ClipStore : IClipStore
             SizeBytes = size,
             SourceName = draft.SourceName,
             AudioTracks = draft.AudioTracks,
+            AudioTracksInfo = draft.AudioTracksInfo,
             Fps = draft.Fps,
             Width = draft.Width,
             Height = draft.Height,

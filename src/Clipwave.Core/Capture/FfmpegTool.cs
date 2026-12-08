@@ -330,7 +330,7 @@ public sealed class FfmpegTool : IFfmpegTool
     }
 
     /// <summary>atempo only accepts 0.5-2.0 per instance; chain instances for larger factors.</summary>
-    private static string AtempoChain(double speed)
+    internal static string AtempoChain(double speed)
     {
         var parts = new List<string>();
         var remaining = speed;
