@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -34,6 +35,7 @@ public partial class LibraryView : UserControl
         _vm = vm;
         vm.SeekRequested += SeekTo;
         vm.CloseMediaRequested += CloseMedia;
+        vm.PropertyChanged += OnVmPropertyChanged;
         _timer.Start();
     }
 
@@ -55,7 +57,27 @@ public partial class LibraryView : UserControl
 
         _vm.SeekRequested -= SeekTo;
         _vm.CloseMediaRequested -= CloseMedia;
+        _vm.PropertyChanged -= OnVmPropertyChanged;
         _vm = null;
+    }
+
+    /// <summary>Swaps the MediaElement source imperatively so the old file is closed first.</summary>
+    private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_vm is null || e.PropertyName != nameof(LibraryViewModel.MediaUri))
+        {
+            return;
+        }
+
+        Player.Stop();
+        Player.Close();
+        PlayerMessage.Text = "";
+        if (_vm.MediaUri is { } uri)
+        {
+            Player.Source = uri;
+            // LoadedBehavior=Manual: the media only opens once Play() is called.
+            Player.Play();
+        }
     }
 
     private static Geometry Icon(string key) => (Geometry)Application.Current.FindResource(key);
@@ -120,7 +142,9 @@ public partial class LibraryView : UserControl
     {
         _isPlaying = false;
         PlayButton.Icon = Icon("IconPlay");
-        PlayerMessage.Text = "Não foi possível reproduzir este vídeo.";
+        var detail = e.ErrorException?.Message ?? "erro desconhecido do MediaElement";
+        PlayerMessage.Text = $"Não foi possível reproduzir este vídeo.\n{detail}";
+        PlayerMessage.ToolTip = e.ErrorException?.ToString() ?? detail;
     }
 
     private void PlayPause_Click(object sender, RoutedEventArgs e)

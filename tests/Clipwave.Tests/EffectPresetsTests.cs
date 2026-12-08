@@ -114,4 +114,12 @@ public sealed class EffectPresetsTests
 
         Assert.Equal(new[] { "hflip", "hue=s=0" }, EffectPresets.ToFilters(item.Effects, Context));
     }
+
+    [Fact]
+    public void DisabledEffect_EmitsNothing()
+    {
+        var effect = new EffectInstance { TypeId = EffectPresets.Blur, Enabled = false, Parameters = { ["sigma"] = "5" } };
+
+        Assert.Empty(EffectPresets.ToFilters(effect, Context));
+    }
 }

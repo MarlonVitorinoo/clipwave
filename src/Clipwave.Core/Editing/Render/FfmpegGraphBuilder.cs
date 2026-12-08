@@ -87,6 +87,7 @@ public static class FfmpegGraphBuilder
         {
             foreach (var item in track.Items)
             {
+                if (item.Muted) continue;
                 var input = AddInput(item.SourcePath!);
                 var chain = new List<string>
                 {
@@ -113,6 +114,7 @@ public static class FfmpegGraphBuilder
         {
             foreach (var item in track.Items)
             {
+                if (item.Muted) continue;
                 var resolved = ProjectPaths.Resolve(options.MediaBaseDirectory, item.SourcePath!);
                 var movie = Next("ovl");
                 filters.Add(Inv(
@@ -158,6 +160,7 @@ public static class FfmpegGraphBuilder
             var labels = new List<string>();
             foreach (var item in track.Items)
             {
+                if (item.Muted) continue;
                 var input = AddInput(item.SourcePath!);
                 var chain = new List<string>
                 {

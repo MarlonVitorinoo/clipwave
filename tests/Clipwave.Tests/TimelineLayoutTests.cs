@@ -115,6 +115,24 @@ public sealed class TimelineLayoutTests
     }
 
     [Fact]
+    public void Split_KeepsTextMuteAndEffectState()
+    {
+        var item = TestProjects.Text("Olá", 0, 4);
+        item.Muted = true;
+        item.Effects.Add(new EffectInstance { TypeId = "blur", Enabled = false });
+
+        var (left, right) = TimelineLayout.Split(item, 2)!.Value;
+
+        Assert.True(left.Muted);
+        Assert.True(right.Muted);
+        Assert.False(left.Effects[0].Enabled);
+        Assert.False(right.Effects[0].Enabled);
+        Assert.Equal("Olá", left.Text!.Content);
+        Assert.Equal("Olá", right.Text!.Content);
+        Assert.NotSame(left.Text, right.Text);
+    }
+
+    [Fact]
     public void Split_RespectsSpeedForTheSourceCut()
     {
         var item = TestProjects.Media("a.mp4", 0, 10, speed: 2);

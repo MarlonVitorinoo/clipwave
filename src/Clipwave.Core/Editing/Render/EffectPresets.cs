@@ -48,6 +48,11 @@ public static class EffectPresets
     {
         ArgumentNullException.ThrowIfNull(effect);
         var filters = new List<string>();
+        if (!effect.Enabled)
+        {
+            return filters;
+        }
+
         switch (effect.TypeId)
         {
             case ColorGrade:

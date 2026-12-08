@@ -82,6 +82,24 @@ public sealed class FfmpegGraphBuilderTests
     }
 
     [Fact]
+    public void MutedItem_IsNotRendered()
+    {
+        var mutedVideo = TestProjects.Media("a.mp4", 0, 2);
+        mutedVideo.Muted = true;
+        var mutedAudio = TestProjects.Media("a.mp4", 0, 2);
+        mutedAudio.Muted = true;
+        var project = TestProjects.Project()
+            .With(TestProjects.Track(TrackKind.Video, "V", mutedVideo, TestProjects.Media("b.mp4", 0, 2, at: 2)))
+            .With(TestProjects.Track(TrackKind.Audio, "A", mutedAudio));
+
+        var graph = Build(project);
+
+        Assert.Single(graph.Inputs);
+        Assert.EndsWith("b.mp4", graph.Inputs[0]);
+        Assert.DoesNotContain("atrim", graph.FilterComplex);
+    }
+
+    [Fact]
     public void AudioItems_AreTrimmedDelayedAndMixedPerTrack()
     {
         var track = TestProjects.Track(TrackKind.Audio, "Jogo",

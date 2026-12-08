@@ -184,10 +184,10 @@ public static class TimelineLayout
             return null;
         }
 
-        var left = Clone(item);
+        var left = CloneItem(item);
         left.SourceOut = cut;
 
-        var right = Clone(item);
+        var right = CloneItem(item);
         right.Id = Guid.NewGuid().ToString("N");
         right.SourceIn = cut;
         right.TimelineStart = playhead;
@@ -240,7 +240,8 @@ public static class TimelineLayout
         return true;
     }
 
-    private static TimelineItem Clone(TimelineItem item) => new()
+    /// <summary>Deep copy of an item (effects, parameters, text, caption) without changing its id.</summary>
+    public static TimelineItem CloneItem(TimelineItem item) => new()
     {
         Id = item.Id,
         SourcePath = item.SourcePath,
@@ -249,9 +250,11 @@ public static class TimelineLayout
         TimelineStart = item.TimelineStart,
         Speed = item.Speed,
         Volume = item.Volume,
+        Muted = item.Muted,
         Effects = item.Effects.Select(effect => new EffectInstance
         {
             TypeId = effect.TypeId,
+            Enabled = effect.Enabled,
             Parameters = new Dictionary<string, string>(effect.Parameters)
         }).ToList(),
         Text = item.Text is null

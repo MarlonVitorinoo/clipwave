@@ -89,14 +89,61 @@
             <Setter Property="Height" Value="28" />
             <Setter Property="Margin" Value="0,0,1,0" />
         </Style>
+
+        <!-- Properties panel -->
+        <Style x:Key="PropSection" TargetType="TextBlock" BasedOn="{StaticResource OverlineText}">
+            <Setter Property="Foreground" Value="{StaticResource VioletSoftBrush}" />
+            <Setter Property="Margin" Value="0,14,0,6" />
+        </Style>
+
+        <Style x:Key="PropLabel" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+            <Setter Property="Foreground" Value="{StaticResource MetaBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="PropValue" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+            <Setter Property="FontSize" Value="9.5" />
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+
+        <Style x:Key="SwatchButton" TargetType="Button">
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="Margin" Value="0,0,5,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusVisual}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                CornerRadius="6"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{StaticResource BorderStrongBrush}"
+                                BorderThickness="1" />
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource TextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.7" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <Grid Margin="20,14,20,20">
+    <Grid>
+    <Grid Margin="20,14,20,20">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
@@ -182,14 +229,25 @@
 
                 <controls:IconButton Icon="{StaticResource IconUndo}" Command="{Binding UndoCommand}" ToolTip="Desfazer (Ctrl+Z)" AutomationProperties.Name="Desfazer" />
                 <controls:IconButton Icon="{StaticResource IconRedo}" Command="{Binding RedoCommand}" ToolTip="Refazer (Ctrl+Y)" AutomationProperties.Name="Refazer" />
+
+                <Border Width="1" Height="18" Background="{StaticResource BorderBrush}" Margin="10,0,6,0" />
+
+                <Button Style="{StaticResource ToolButton}" Command="{Binding OpenExportCommand}" ToolTip="Exportar o projeto em MP4" AutomationProperties.Name="Exportar projeto">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Data="{StaticResource IconExport}" Fill="{StaticResource MutedBrush}" Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center" />
+                        <TextBlock Text="Exportar" Margin="6,0,0,0" />
+                    </StackPanel>
+                </Button>
             </StackPanel>
 
-            <!-- ===================== media bin + preview ===================== -->
-            <Grid Grid.Row="2" Height="320" Margin="0,10,0,0">
+            <!-- ===================== media bin + preview + properties ===================== -->
+            <Grid Grid.Row="2" Margin="0,10,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="252" />
                     <ColumnDefinition Width="10" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="326" />
                 </Grid.ColumnDefinitions>
 
                 <Border Style="{StaticResource SurfacePanelStyle}" Padding="12">
@@ -336,6 +394,7 @@
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
                         <Border CornerRadius="12"
@@ -350,10 +409,28 @@
                                               UnloadedBehavior="Manual"
                                               ScrubbingEnabled="True"
                                               Volume="0.8"
-                                              Source="{Binding PreviewUri}"
                                               MediaOpened="Player_MediaOpened"
                                               MediaEnded="Player_MediaEnded"
                                               MediaFailed="Player_MediaFailed" />
+                                <MediaElement x:Name="DraftPlayer"
+                                              Stretch="Uniform"
+                                              LoadedBehavior="Manual"
+                                              UnloadedBehavior="Manual"
+                                              Volume="0.8"
+                                              MediaOpened="DraftPlayer_MediaOpened"
+                                              MediaFailed="DraftPlayer_MediaFailed"
+                                              Visibility="{Binding HasDraftPreview, Converter={StaticResource BoolToVisibility}}" />
+                                <StackPanel VerticalAlignment="Bottom"
+                                            HorizontalAlignment="Left"
+                                            Margin="10,0,0,10"
+                                            Visibility="{Binding IsPreparingPreview, Converter={StaticResource BoolToVisibility}}">
+                                    <ProgressBar IsIndeterminate="True" Width="120" Height="3" />
+                                    <TextBlock Text="{Binding PreviewStatus}"
+                                               FontFamily="{StaticResource MonoFont}"
+                                               FontSize="9"
+                                               Foreground="{StaticResource MutedBrush}"
+                                               Margin="0,4,0,0" />
+                                </StackPanel>
                                 <TextBlock x:Name="PlayerMessage"
                                            Foreground="{StaticResource MutedBrush}"
                                            FontSize="12"
@@ -370,6 +447,23 @@
                                                FontSize="8.5"
                                                Foreground="{StaticResource MetaBrush}" />
                                 </Border>
+                                <StackPanel Orientation="Horizontal"
+                                            HorizontalAlignment="Right" VerticalAlignment="Top"
+                                            Margin="10"
+                                            Visibility="{Binding HasDraftPreview, Converter={StaticResource BoolToVisibility}}">
+                                    <Border Padding="7,3" CornerRadius="6" Background="#CC08090F">
+                                        <TextBlock Text="PRÉVIA RENDERIZADA"
+                                                   FontFamily="{StaticResource MonoFont}"
+                                                   FontSize="8.5"
+                                                   Foreground="{StaticResource CyanBrush}" />
+                                    </Border>
+                                    <controls:IconButton Icon="{StaticResource IconClose}"
+                                                         Width="24" Height="24"
+                                                         Margin="4,0,0,0"
+                                                         Command="{Binding CloseDraftPreviewCommand}"
+                                                         ToolTip="Voltar à prévia da fonte"
+                                                         AutomationProperties.Name="Fechar prévia renderizada" />
+                                </StackPanel>
                             </Grid>
                         </Border>
 
@@ -397,11 +491,25 @@
                                        Foreground="{StaticResource MutedBrush}"
                                        VerticalAlignment="Center"
                                        Margin="7,0,0,0" />
-                            <TextBlock Grid.Column="2"
-                                       Text="Prévia da fonte (o export compõe tudo)"
-                                       Style="{StaticResource CaptionText}"
-                                       VerticalAlignment="Center"
-                                       HorizontalAlignment="Center" />
+                            <StackPanel Grid.Column="2"
+                                        Orientation="Horizontal"
+                                        VerticalAlignment="Center"
+                                        HorizontalAlignment="Center">
+                                <TextBlock Text="Prévia da fonte (o export compõe tudo)"
+                                           Style="{StaticResource CaptionText}"
+                                           VerticalAlignment="Center" />
+                                <Button Style="{StaticResource ToolButton}"
+                                        Margin="8,0,0,0"
+                                        MinHeight="26"
+                                        Command="{Binding RenderDraftCommand}"
+                                        ToolTip="Renderiza um rascunho 480p do trecho do playhead"
+                                        AutomationProperties.Name="Prévia renderizada">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="{StaticResource IconSparkle}" Fill="{StaticResource MutedBrush}" Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center" />
+                                        <TextBlock Text="Prévia renderizada" Margin="5,0,0,0" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
                             <controls:IconButton x:Name="MuteButton"
                                                  Grid.Column="3"
                                                  Icon="{StaticResource IconVolume}"
@@ -416,7 +524,29 @@
                                     AutomationProperties.Name="Volume da prévia" />
                         </Grid>
 
-                        <Grid Grid.Row="2" Margin="0,4,0,0">
+                        <Grid Grid.Row="2" Margin="0,6,0,0"
+                              Visibility="{Binding IsDraftRendering, Converter={StaticResource BoolToVisibility}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <ProgressBar Value="{Binding DraftPercent}" Maximum="100" Height="4" />
+                                <TextBlock Text="{Binding DraftStatus}"
+                                           FontFamily="{StaticResource MonoFont}"
+                                           FontSize="9"
+                                           Foreground="{StaticResource MetaBrush}"
+                                           Margin="0,4,0,0" />
+                            </StackPanel>
+                            <Button Grid.Column="1"
+                                    Style="{StaticResource ToolButton}"
+                                    Margin="8,0,0,0"
+                                    Content="Cancelar"
+                                    Command="{Binding CancelRenderCommand}"
+                                    AutomationProperties.Name="Cancelar prévia" />
+                        </Grid>
+
+                        <Grid Grid.Row="3" Margin="0,4,0,0">
                             <TextBlock Text="{Binding PreviewTitle}"
                                        Style="{StaticResource SmallText}"
                                        TextTrimming="CharacterEllipsis"
@@ -440,10 +570,648 @@
                         </Grid>
                     </Grid>
                 </Border>
+
+                <!-- ===================== properties panel ===================== -->
+                <Border Grid.Column="4" Style="{StaticResource SurfacePanelStyle}" Padding="14,12">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Grid>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Propriedades" Style="{StaticResource H3Text}" FontSize="14" />
+                                <Border Margin="8,0,0,0"
+                                        Padding="6,1"
+                                        CornerRadius="999"
+                                        Background="{StaticResource SurfaceRaisedBrush}"
+                                        BorderBrush="{StaticResource BorderBrush}"
+                                        BorderThickness="1"
+                                        VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding SelectionTitle}"
+                                               FontSize="9"
+                                               Foreground="{StaticResource MetaBrush}"
+                                               MaxWidth="170"
+                                               TextTrimming="CharacterEllipsis" />
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+
+                        <ScrollViewer Grid.Row="1" Margin="0,6,0,0"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="0,0,4,8">
+
+                                <!-- nothing selected -->
+                                <StackPanel Margin="8,36,8,0"
+                                            Visibility="{Binding HasPanelSelection, Converter={StaticResource InverseBoolToVisibility}}">
+                                    <Border Width="52" Height="52" CornerRadius="16"
+                                            Background="{StaticResource VioletWash}"
+                                            BorderBrush="{StaticResource VioletBorder}"
+                                            BorderThickness="1"
+                                            HorizontalAlignment="Center">
+                                        <Path Data="{StaticResource IconWave}"
+                                              Fill="{StaticResource AccentGradient}"
+                                              Width="26" Height="18" Stretch="Uniform"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <TextBlock Text="Nada selecionado"
+                                               Style="{StaticResource H3Text}"
+                                               FontSize="15"
+                                               HorizontalAlignment="Center"
+                                               Margin="0,12,0,0" />
+                                    <TextBlock Text="Clique em um bloco da linha do tempo para ajustar tempo, efeitos, texto e áudio. Clique no cabeçalho de uma trilha para editar a trilha."
+                                               Style="{StaticResource CaptionText}"
+                                               TextWrapping="Wrap"
+                                               TextAlignment="Center"
+                                               Margin="0,6,0,0" />
+                                </StackPanel>
+
+                                <!-- ================= track ================= -->
+                                <StackPanel Visibility="{Binding HasTrackSelection, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock Text="TRILHA" Style="{StaticResource PropSection}" Margin="0,2,0,6" />
+                                    <TextBlock Text="{Binding SelectedTrack.KindLabel}"
+                                               FontFamily="{StaticResource MonoFont}"
+                                               FontSize="9.5"
+                                               Foreground="{StaticResource MetaBrush}" />
+
+                                    <TextBlock Text="Nome" Style="{StaticResource PropLabel}" Margin="0,10,0,4" />
+                                    <TextBox Text="{Binding SelectedTrack.Name, UpdateSourceTrigger=PropertyChanged}"
+                                             AutomationProperties.Name="Nome da trilha" />
+
+                                    <Grid Margin="0,10,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Mudo" Style="{StaticResource PropLabel}" />
+                                        <controls:ToggleSwitch Grid.Column="1"
+                                                               IsChecked="{Binding SelectedTrack.Muted, Mode=TwoWay}"
+                                                               AutomationProperties.Name="Silenciar trilha" />
+                                    </Grid>
+
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Travada" Style="{StaticResource PropLabel}" />
+                                        <controls:ToggleSwitch Grid.Column="1"
+                                                               IsChecked="{Binding SelectedTrack.Locked, Mode=TwoWay}"
+                                                               AutomationProperties.Name="Travar trilha" />
+                                    </Grid>
+
+                                    <Grid Margin="0,10,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Volume da trilha" Style="{StaticResource PropLabel}" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding SelectedTrack.Volume, StringFormat={}{0:0}%}"
+                                                   Style="{StaticResource PropValue}" />
+                                    </Grid>
+                                    <Slider Minimum="0" Maximum="200"
+                                            Value="{Binding SelectedTrack.Volume, Mode=TwoWay}"
+                                            AutomationProperties.Name="Volume da trilha" />
+
+                                    <StackPanel Visibility="{Binding HasTrackAudioRole, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="Função do áudio" Style="{StaticResource PropLabel}" Margin="0,10,0,4" />
+                                        <ComboBox ItemsSource="{Binding AudioRoleOptions}"
+                                                  SelectedItem="{Binding SelectedAudioRole}"
+                                                  AutomationProperties.Name="Função do áudio da trilha" />
+                                        <TextBlock Text="Jogo, microfone ou música (música pode abaixar sob a voz)."
+                                                   Style="{StaticResource CaptionText}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <!-- ================= item ================= -->
+                                <StackPanel Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
+
+                                    <!-- media -->
+                                    <StackPanel Visibility="{Binding IsMediaItemSelected, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="MÍDIA" Style="{StaticResource PropSection}" Margin="0,2,0,6" />
+                                        <TextBlock Text="{Binding SelectedMediaName}"
+                                                   FontSize="12.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <Grid Margin="0,3,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding SelectedMediaPath}"
+                                                       ToolTip="{Binding SelectedMediaPath}"
+                                                       Style="{StaticResource PropValue}"
+                                                       FontSize="9" />
+                                            <controls:IconButton Grid.Column="1"
+                                                                 Icon="{StaticResource IconCopy}"
+                                                                 Width="22" Height="22"
+                                                                 Command="{Binding CopyMediaPathCommand}"
+                                                                 ToolTip="Copiar caminho"
+                                                                 AutomationProperties.Name="Copiar caminho da mídia" />
+                                        </Grid>
+                                        <Grid Margin="0,6,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Duração da fonte" Style="{StaticResource PropLabel}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding SelectedSourceDuration}" Style="{StaticResource PropValue}" />
+                                        </Grid>
+                                        <Grid Margin="0,3,0,0"
+                                              Visibility="{Binding HasSelectedGame, Converter={StaticResource BoolToVisibility}}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Jogo" Style="{StaticResource PropLabel}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding SelectedGame}" Style="{StaticResource PropValue}" />
+                                        </Grid>
+                                    </StackPanel>
+
+                                    <!-- time -->
+                                    <TextBlock Text="TEMPO" Style="{StaticResource PropSection}" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Início na timeline" Style="{StaticResource PropLabel}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding SelectedStartLabel}" Style="{StaticResource PropValue}" />
+                                    </Grid>
+                                    <Grid Margin="0,3,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Duração" Style="{StaticResource PropLabel}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding SelectedDurationLabel}" Style="{StaticResource PropValue}" />
+                                    </Grid>
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Trim" Style="{StaticResource PropLabel}" />
+                                        <TextBox Grid.Column="1"
+                                                 Style="{StaticResource TrimField}"
+                                                 Width="86"
+                                                 Margin="6,0"
+                                                 Text="{Binding TrimStartText, UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.Name="Início do trecho da fonte">
+                                            <TextBox.InputBindings>
+                                                <KeyBinding Key="Enter" Command="{Binding ApplyTrimCommand}" />
+                                            </TextBox.InputBindings>
+                                        </TextBox>
+                                        <TextBox Grid.Column="2"
+                                                 Style="{StaticResource TrimField}"
+                                                 Width="86"
+                                                 Margin="0"
+                                                 Text="{Binding TrimEndText, UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.Name="Fim do trecho da fonte">
+                                            <TextBox.InputBindings>
+                                                <KeyBinding Key="Enter" Command="{Binding ApplyTrimCommand}" />
+                                            </TextBox.InputBindings>
+                                        </TextBox>
+                                    </Grid>
+                                    <Grid Margin="0,2,0,0">
+                                        <TextBlock Text="{Binding TrimDurationText, StringFormat='Duração final {0}'}"
+                                                   Style="{StaticResource CaptionText}"
+                                                   FontFamily="{StaticResource MonoFont}"
+                                                   FontSize="9" />
+                                        <Button HorizontalAlignment="Right"
+                                                Style="{StaticResource LinkButton}"
+                                                FontSize="9.5"
+                                                Content="Aplicar trim"
+                                                Command="{Binding ApplyTrimCommand}" />
+                                    </Grid>
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Velocidade" Style="{StaticResource PropLabel}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding SelectedSpeedLabel}" Style="{StaticResource PropValue}" Foreground="{StaticResource VioletSoftBrush}" />
+                                    </Grid>
+                                    <Slider Minimum="0.25" Maximum="4"
+                                            Value="{Binding SelectedSpeed, Mode=TwoWay}"
+                                            AutomationProperties.Name="Velocidade do item" />
+
+                                    <!-- audio -->
+                                    <TextBlock Text="ÁUDIO" Style="{StaticResource PropSection}" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Volume do item" Style="{StaticResource PropLabel}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding SelectedVolumeLabel}" Style="{StaticResource PropValue}" />
+                                    </Grid>
+                                    <Slider Minimum="0" Maximum="200"
+                                            Value="{Binding SelectedVolume, Mode=TwoWay}"
+                                            AutomationProperties.Name="Volume do item" />
+                                    <Grid Margin="0,6,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Mudo" Style="{StaticResource PropLabel}" />
+                                        <controls:ToggleSwitch Grid.Column="1"
+                                                               IsChecked="{Binding SelectedMuted, Mode=TwoWay}"
+                                                               AutomationProperties.Name="Silenciar item" />
+                                    </Grid>
+                                    <Grid Margin="0,6,0,0"
+                                          Visibility="{Binding SelectedTrackRole, Converter={StaticResource NullToVisibility}}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Função da trilha" Style="{StaticResource PropLabel}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding SelectedTrackRole}" Style="{StaticResource PropValue}" />
+                                    </Grid>
+
+                                    <!-- effects -->
+                                    <Grid Margin="0,14,0,6">
+                                        <TextBlock Text="EFEITOS" Style="{StaticResource PropSection}" Margin="0" VerticalAlignment="Center" />
+                                        <Button x:Name="AddEffectButton"
+                                                HorizontalAlignment="Right"
+                                                Style="{StaticResource ToolButton}"
+                                                Margin="0"
+                                                MinHeight="24"
+                                                Command="{Binding ToggleEffectCatalogCommand}"
+                                                AutomationProperties.Name="Adicionar efeito">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{StaticResource IconPlus}" Fill="{StaticResource MutedBrush}" Width="9" Height="9" Stretch="Uniform" VerticalAlignment="Center" />
+                                                <TextBlock Text="Adicionar" Margin="4,0,0,0" FontSize="10" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Popup IsOpen="{Binding IsEffectCatalogOpen}"
+                                               StaysOpen="False"
+                                               PlacementTarget="{Binding ElementName=AddEffectButton}"
+                                               Placement="Bottom"
+                                               AllowsTransparency="True"
+                                               PopupAnimation="Fade">
+                                            <Border Width="286"
+                                                    Margin="0,4,0,0"
+                                                    Padding="5"
+                                                    Background="{StaticResource Elevated2Brush}"
+                                                    BorderBrush="{StaticResource BorderStrongBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="10">
+                                                <Border.Effect>
+                                                    <DropShadowEffect BlurRadius="26" ShadowDepth="10" Direction="270" Opacity="0.5" Color="#FF000000" />
+                                                </Border.Effect>
+                                                <ScrollViewer MaxHeight="250" VerticalScrollBarVisibility="Auto">
+                                                    <ItemsControl ItemsSource="{Binding EffectCatalogItems}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Button Style="{StaticResource SubtleButton}"
+                                                                        HorizontalContentAlignment="Left"
+                                                                        Padding="8,6"
+                                                                        Margin="0,1"
+                                                                        Command="{Binding DataContext.AddEffectCommand, ElementName=Root}"
+                                                                        CommandParameter="{Binding}">
+                                                                    <StackPanel>
+                                                                        <TextBlock Text="{Binding Label}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                                                                        <TextBlock Text="{Binding Description}" Style="{StaticResource CaptionText}" FontSize="9.5" TextWrapping="Wrap" />
+                                                                    </StackPanel>
+                                                                </Button>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </ScrollViewer>
+                                            </Border>
+                                        </Popup>
+                                    </Grid>
+
+                                    <TextBlock Text="Nenhum efeito neste item."
+                                               Style="{StaticResource CaptionText}"
+                                               Margin="0,0,0,4"
+                                               Visibility="{Binding HasEffects, Converter={StaticResource InverseBoolToVisibility}}" />
+
+                                    <ItemsControl ItemsSource="{Binding Effects}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{StaticResource SurfaceRaisedBrush}"
+                                                        BorderBrush="{StaticResource BorderBrush}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="10"
+                                                        Padding="8,7"
+                                                        Margin="0,0,0,6">
+                                                    <StackPanel>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <controls:ToggleSwitch IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                                                                   VerticalAlignment="Center"
+                                                                                   AutomationProperties.Name="Ativar ou desativar efeito" />
+                                                            <TextBlock Grid.Column="1"
+                                                                       Text="{Binding Label}"
+                                                                       FontSize="11.5"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{StaticResource TextBrush}"
+                                                                       Margin="8,0,0,0"
+                                                                       VerticalAlignment="Center" />
+                                                            <controls:IconButton Grid.Column="2"
+                                                                                 Icon="{StaticResource IconTrash}"
+                                                                                 Width="22" Height="22"
+                                                                                 Command="{Binding DataContext.RemoveEffectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                                 CommandParameter="{Binding}"
+                                                                                 ToolTip="Remover efeito"
+                                                                                 AutomationProperties.Name="Remover efeito" />
+                                                        </Grid>
+                                                        <TextBlock Text="{Binding Description}"
+                                                                   Style="{StaticResource CaptionText}"
+                                                                   FontSize="9"
+                                                                   Margin="0,2,0,0" />
+                                                        <ItemsControl ItemsSource="{Binding Parameters}" Margin="0,2,0,0">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <StackPanel Margin="0,5,0,0">
+                                                                        <Grid>
+                                                                            <Grid.ColumnDefinitions>
+                                                                                <ColumnDefinition Width="*" />
+                                                                                <ColumnDefinition Width="Auto" />
+                                                                            </Grid.ColumnDefinitions>
+                                                                            <TextBlock Text="{Binding Label}" Style="{StaticResource PropLabel}" FontSize="10" />
+                                                                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                                                <TextBlock Text="{Binding TextValue}" Style="{StaticResource PropValue}" Foreground="{StaticResource VioletSoftBrush}" />
+                                                                                <TextBlock Text="{Binding Unit}" Style="{StaticResource PropValue}" Margin="1,0,0,0" />
+                                                                            </StackPanel>
+                                                                        </Grid>
+                                                                        <Slider Minimum="{Binding Minimum}"
+                                                                                Maximum="{Binding Maximum}"
+                                                                                Value="{Binding NumberValue, Mode=TwoWay}"
+                                                                                Visibility="{Binding IsNumber, Converter={StaticResource BoolToVisibility}}" />
+                                                                        <StackPanel Visibility="{Binding IsColor, Converter={StaticResource BoolToVisibility}}">
+                                                                            <Grid Margin="0,3,0,0">
+                                                                                <Grid.ColumnDefinitions>
+                                                                                    <ColumnDefinition Width="*" />
+                                                                                    <ColumnDefinition Width="Auto" />
+                                                                                </Grid.ColumnDefinitions>
+                                                                                <TextBox Text="{Binding TextValue, UpdateSourceTrigger=PropertyChanged}"
+                                                                                         MinHeight="26" Padding="7,3" FontFamily="{StaticResource MonoFont}" FontSize="10"
+                                                                                         AutomationProperties.Name="Cor do efeito em hexadecimal">
+                                                                                    <TextBox.InputBindings>
+                                                                                        <KeyBinding Key="Enter" Command="{Binding CommitTextCommand}" />
+                                                                                    </TextBox.InputBindings>
+                                                                                </TextBox>
+                                                                                <Button Grid.Column="1"
+                                                                                        Style="{StaticResource ToolButton}"
+                                                                                        Margin="5,0,0,0"
+                                                                                        MinHeight="26"
+                                                                                        Content="Aplicar"
+                                                                                        Command="{Binding CommitTextCommand}" />
+                                                                            </Grid>
+                                                                            <ItemsControl ItemsSource="{Binding ColorPalette}" Margin="0,5,0,0">
+                                                                                <ItemsControl.ItemsPanel>
+                                                                                    <ItemsPanelTemplate>
+                                                                                        <WrapPanel />
+                                                                                    </ItemsPanelTemplate>
+                                                                                </ItemsControl.ItemsPanel>
+                                                                                <ItemsControl.ItemTemplate>
+                                                                                    <DataTemplate>
+                                                                                        <Button Style="{StaticResource SwatchButton}"
+                                                                                                Background="{Binding Converter={StaticResource HexBrush}}"
+                                                                                                Command="{Binding DataContext.SetColorCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                                                CommandParameter="{Binding}"
+                                                                                                ToolTip="{Binding}" />
+                                                                                    </DataTemplate>
+                                                                                </ItemsControl.ItemTemplate>
+                                                                            </ItemsControl>
+                                                                        </StackPanel>
+                                                                    </StackPanel>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- text -->
+                                    <StackPanel Visibility="{Binding IsTextItemSelected, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="TEXTO" Style="{StaticResource PropSection}" />
+
+                                        <!-- live preview of the overlay on the project canvas -->
+                                        <Border Background="#FF05060A"
+                                                BorderBrush="{StaticResource BorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                ClipToBounds="True"
+                                                Height="150">
+                                            <Viewbox Stretch="Uniform">
+                                                <Grid Width="{Binding ProjectWidth}" Height="{Binding ProjectHeight}" ClipToBounds="True">
+                                                    <Rectangle Fill="#FF07060C" />
+                                                    <Border BorderBrush="#14FFFFFF" BorderThickness="2" Margin="48" CornerRadius="6" />
+                                                    <TextBlock Text="{Binding TextContent}"
+                                                               FontFamily="{Binding TextPreviewFont}"
+                                                               FontSize="{Binding TextPreviewFontSize}"
+                                                               Foreground="{Binding TextPreviewForeground}"
+                                                               HorizontalAlignment="{Binding TextPreviewHorizontalAlignment}"
+                                                               VerticalAlignment="{Binding TextPreviewVerticalAlignment}"
+                                                               Margin="64"
+                                                               TextWrapping="Wrap">
+                                                        <TextBlock.Effect>
+                                                            <DropShadowEffect ShadowDepth="0"
+                                                                              BlurRadius="{Binding TextPreviewOutlineBlur}"
+                                                                              Color="{Binding TextPreviewOutlineColor}"
+                                                                              Opacity="1" />
+                                                        </TextBlock.Effect>
+                                                        <TextBlock.RenderTransform>
+                                                            <TranslateTransform X="{Binding TextPreviewOffsetX}" Y="{Binding TextPreviewOffsetY}" />
+                                                        </TextBlock.RenderTransform>
+                                                    </TextBlock>
+                                                </Grid>
+                                            </Viewbox>
+                                        </Border>
+
+                                        <TextBlock Text="Conteúdo" Style="{StaticResource PropLabel}" Margin="0,10,0,4" />
+                                        <TextBox Text="{Binding TextContent, UpdateSourceTrigger=PropertyChanged}"
+                                                 AcceptsReturn="True"
+                                                 TextWrapping="Wrap"
+                                                 MinHeight="56"
+                                                 MaxLength="500"
+                                                 VerticalContentAlignment="Top"
+                                                 VerticalScrollBarVisibility="Auto"
+                                                 AutomationProperties.Name="Conteúdo do texto" />
+
+                                        <Grid Margin="0,8,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Fonte" Style="{StaticResource PropLabel}" />
+                                            <ComboBox Grid.Column="1"
+                                                      Width="168"
+                                                      ItemsSource="{Binding FontOptions}"
+                                                      SelectedItem="{Binding TextFontFamily}"
+                                                      AutomationProperties.Name="Fonte do texto" />
+                                        </Grid>
+
+                                        <Grid Margin="0,8,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Tamanho" Style="{StaticResource PropLabel}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding TextFontSize}" Style="{StaticResource PropValue}" />
+                                        </Grid>
+                                        <Slider Minimum="6" Maximum="200"
+                                                Value="{Binding TextFontSize, Mode=TwoWay}"
+                                                AutomationProperties.Name="Tamanho da fonte" />
+
+                                        <TextBlock Text="Cor" Style="{StaticResource PropLabel}" Margin="0,8,0,4" />
+                                        <ItemsControl ItemsSource="{Binding TextPalette}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Style="{StaticResource SwatchButton}"
+                                                            Background="{Binding Converter={StaticResource HexBrush}}"
+                                                            Command="{Binding DataContext.SetTextColorCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}"
+                                                            ToolTip="{Binding}" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <TextBlock Text="Contorno" Style="{StaticResource PropLabel}" Margin="0,8,0,4" />
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <ItemsControl ItemsSource="{Binding TextPalette}" VerticalAlignment="Center">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Button Style="{StaticResource SwatchButton}"
+                                                                Width="16" Height="16"
+                                                                Background="{Binding Converter={StaticResource HexBrush}}"
+                                                                Command="{Binding DataContext.SetTextOutlineColorCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                CommandParameter="{Binding}"
+                                                                ToolTip="{Binding}" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <Slider Grid.Column="1"
+                                                    Margin="8,0"
+                                                    Minimum="0" Maximum="20"
+                                                    Value="{Binding TextOutlineWidth, Mode=TwoWay}"
+                                                    VerticalAlignment="Center"
+                                                    AutomationProperties.Name="Largura do contorno" />
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding TextOutlineWidth, StringFormat={}{0:0.#}}"
+                                                       Style="{StaticResource PropValue}" />
+                                        </Grid>
+
+                                        <TextBlock Text="Posição" Style="{StaticResource PropLabel}" Margin="0,8,0,4" />
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <ComboBox ItemsSource="{Binding TextPositionOptions}"
+                                                      SelectedItem="{Binding TextPositionLabel}"
+                                                      AutomationProperties.Name="Posição do texto" />
+                                            <Button Grid.Column="1"
+                                                    Style="{StaticResource LinkButton}"
+                                                    FontSize="9.5"
+                                                    Content="Limpar X/Y"
+                                                    Margin="8,0,0,0"
+                                                    Command="{Binding ClearTextPositionCommand}"
+                                                    AutomationProperties.Name="Limpar posição fina" />
+                                        </Grid>
+                                        <Grid Margin="0,6,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="X" Style="{StaticResource PropLabel}" />
+                                            <Slider Grid.Column="1" Margin="6,0"
+                                                    Minimum="0" Maximum="1"
+                                                    Value="{Binding TextPositionX, Mode=TwoWay}"
+                                                    AutomationProperties.Name="Posição horizontal fina" />
+                                            <TextBlock Grid.Column="2" Text="{Binding TextPositionX, StringFormat={}{0:0.00}}" Style="{StaticResource PropValue}" />
+                                        </Grid>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Y" Style="{StaticResource PropLabel}" />
+                                            <Slider Grid.Column="1" Margin="6,0"
+                                                    Minimum="0" Maximum="1"
+                                                    Value="{Binding TextPositionY, Mode=TwoWay}"
+                                                    AutomationProperties.Name="Posição vertical fina" />
+                                            <TextBlock Grid.Column="2" Text="{Binding TextPositionY, StringFormat={}{0:0.00}}" Style="{StaticResource PropValue}" />
+                                        </Grid>
+
+                                        <Grid Margin="0,8,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Entrada (fade)" Style="{StaticResource PropLabel}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding TextFadeIn, StringFormat={}{0:0.#}s}" Style="{StaticResource PropValue}" />
+                                        </Grid>
+                                        <Slider Minimum="0" Maximum="{Binding TextMaxFade}"
+                                                Value="{Binding TextFadeIn, Mode=TwoWay}"
+                                                AutomationProperties.Name="Fade de entrada do texto" />
+                                        <Grid Margin="0,2,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Saída (fade)" Style="{StaticResource PropLabel}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding TextFadeOut, StringFormat={}{0:0.#}s}" Style="{StaticResource PropValue}" />
+                                        </Grid>
+                                        <Slider Minimum="0" Maximum="{Binding TextMaxFade}"
+                                                Value="{Binding TextFadeOut, Mode=TwoWay}"
+                                                AutomationProperties.Name="Fade de saída do texto" />
+
+                                        <Grid Margin="0,8,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Sombra" Style="{StaticResource PropLabel}" />
+                                            <controls:ToggleSwitch Grid.Column="1"
+                                                                   IsChecked="{Binding TextShadow, Mode=TwoWay}"
+                                                                   AutomationProperties.Name="Sombra do texto" />
+                                        </Grid>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
             </Grid>
 
             <!-- ===================== timeline ===================== -->
             <Border Grid.Row="3" Style="{StaticResource SurfacePanelStyle}" Padding="10,10,10,10" Margin="0,10,0,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="340">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -585,7 +1353,9 @@
                                                     Padding="9,0"
                                                     Background="{Binding HeaderBrush}"
                                                     BorderBrush="{StaticResource BorderBrush}"
-                                                    BorderThickness="0,0,0,1">
+                                                    BorderThickness="0,0,0,1"
+                                                    MouseLeftButtonDown="TrackHeader_MouseDown"
+                                                    Cursor="Hand">
                                                 <Border.ContextMenu>
                                                     <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
                                                         <MenuItem Header="Remover trilha" Click="RemoveTrack_Click" IsEnabled="{Binding CanRemove}" />
@@ -652,7 +1422,7 @@
                                                             <controls:IconButton.Style>
                                                                 <Style TargetType="{x:Type controls:IconButton}" BasedOn="{StaticResource TrackToggle}">
                                                                     <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding Model.Muted}" Value="True">
+                                                                        <DataTrigger Binding="{Binding Muted}" Value="True">
                                                                             <Setter Property="Foreground" Value="{StaticResource MagentaBrush}" />
                                                                         </DataTrigger>
                                                                     </Style.Triggers>
@@ -667,7 +1437,7 @@
                                                             <controls:IconButton.Style>
                                                                 <Style TargetType="{x:Type controls:IconButton}" BasedOn="{StaticResource TrackToggle}">
                                                                     <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding Model.Locked}" Value="True">
+                                                                        <DataTrigger Binding="{Binding Locked}" Value="True">
                                                                             <Setter Property="Foreground" Value="{StaticResource MagentaBrush}" />
                                                                         </DataTrigger>
                                                                     </Style.Triggers>
@@ -996,7 +1766,245 @@
                         </Grid>
                     </Border>
                 </Grid>
+                </ScrollViewer>
             </Border>
         </Grid>
-    </ScrollViewer>
+
+    <!-- ===================== export modal ===================== -->
+    <Border Background="#C408070C"
+            Grid.RowSpan="4"
+            Visibility="{Binding IsExportOpen, Converter={StaticResource BoolToVisibility}}"
+            Panel.ZIndex="20">
+        <Border Width="520"
+                MaxHeight="660"
+                Margin="24"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Background="{StaticResource SurfaceRaisedBrush}"
+                BorderBrush="{StaticResource BorderStrongBrush}"
+                BorderThickness="1"
+                CornerRadius="18"
+                Padding="22">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="60" ShadowDepth="26" Direction="270" Opacity="0.6" Color="#FF000000" />
+            </Border.Effect>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid>
+                    <StackPanel Orientation="Horizontal">
+                        <Border Width="30" Height="30" CornerRadius="9"
+                                Background="{StaticResource VioletWash}"
+                                BorderBrush="{StaticResource VioletBorder}"
+                                BorderThickness="1">
+                            <Path Data="{StaticResource IconExport}" Fill="{StaticResource VioletSoftBrush}"
+                                  Width="13" Height="13" Stretch="Uniform"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="Exportar projeto" Style="{StaticResource H2Text}" FontSize="18" />
+                            <TextBlock Text="{Binding ProjectName}" Style="{StaticResource CaptionText}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <controls:IconButton Icon="{StaticResource IconClose}"
+                                         HorizontalAlignment="Right"
+                                         VerticalAlignment="Top"
+                                         Command="{Binding CloseExportCommand}"
+                                         ToolTip="Fechar"
+                                         AutomationProperties.Name="Fechar exportação" />
+                </Grid>
+
+                <ScrollViewer Grid.Row="1" Margin="0,14,0,0" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Preset de qualidade" Style="{StaticResource PropLabel}" FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,4" />
+                                <ComboBox ItemsSource="{Binding ExportPresetOptions}"
+                                          DisplayMemberPath="Name"
+                                          SelectedItem="{Binding SelectedExportPreset}"
+                                          AutomationProperties.Name="Preset de exportação" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Bottom">
+                                <TextBlock Text="{Binding ExportResolutionLabel}"
+                                           Style="{StaticResource PropValue}"
+                                           HorizontalAlignment="Right" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Qualidade (CRF)" Style="{StaticResource PropLabel}" FontSize="11.5" Foreground="{StaticResource MutedBrush}" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding ExportCrf, StringFormat={}CRF {0}}"
+                                       Style="{StaticResource PropValue}"
+                                       Foreground="{StaticResource VioletSoftBrush}" />
+                        </Grid>
+                        <Slider Minimum="0" Maximum="51"
+                                Value="{Binding ExportCrf, Mode=TwoWay}"
+                                AutomationProperties.Name="CRF do export" />
+                        <TextBlock Text="Menor CRF = mais qualidade e arquivo maior. O preset define resolução, fps e bitrate alvo."
+                                   Style="{StaticResource CaptionText}"
+                                   TextWrapping="Wrap" Margin="0,2,0,0" />
+
+                        <TextBlock Text="Nome do arquivo" Style="{StaticResource PropLabel}" FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,12,0,4" />
+                        <TextBox Text="{Binding ExportFileName, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="Nome do arquivo exportado" />
+
+                        <TextBlock Text="Pasta de destino" Style="{StaticResource PropLabel}" FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,12,0,4" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Text="{Binding ExportFolder, UpdateSourceTrigger=PropertyChanged}"
+                                     FontFamily="{StaticResource MonoFont}"
+                                     FontSize="10"
+                                     AutomationProperties.Name="Pasta de destino" />
+                            <Button Grid.Column="1"
+                                    Style="{StaticResource GhostButton}"
+                                    Margin="6,0,0,0"
+                                    MinHeight="32"
+                                    Content="Escolher…"
+                                    Command="{Binding ChooseExportFolderCommand}"
+                                    AutomationProperties.Name="Escolher pasta de destino" />
+                        </Grid>
+
+                        <CheckBox Content="Abrir pasta ao concluir"
+                                  IsChecked="{Binding OpenFolderWhenDone}"
+                                  Margin="0,12,0,0"
+                                  AutomationProperties.Name="Abrir pasta ao concluir" />
+
+                        <!-- progress -->
+                        <Border Margin="0,14,0,0"
+                                Padding="12,10"
+                                CornerRadius="10"
+                                Background="{StaticResource BgBrush}"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1"
+                                Visibility="{Binding IsExporting, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <Grid>
+                                    <TextBlock Text="Renderizando…" Style="{StaticResource PropLabel}" Foreground="{StaticResource TextBrush}" FontWeight="SemiBold" />
+                                    <Button Style="{StaticResource ToolButton}"
+                                            HorizontalAlignment="Right"
+                                            Margin="0"
+                                            MinHeight="24"
+                                            Content="Cancelar"
+                                            Command="{Binding CancelRenderCommand}"
+                                            AutomationProperties.Name="Cancelar exportação" />
+                                </Grid>
+                                <ProgressBar Value="{Binding ExportPercent}" Maximum="100" Height="6" Margin="0,8,0,0" />
+                                <TextBlock Text="{Binding ExportStatus}"
+                                           FontFamily="{StaticResource MonoFont}"
+                                           FontSize="9.5"
+                                           Foreground="{StaticResource MetaBrush}"
+                                           Margin="0,6,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- error -->
+                        <Border Margin="0,14,0,0"
+                                Padding="12,10"
+                                CornerRadius="10"
+                                Background="{StaticResource CoralWash}"
+                                BorderBrush="{StaticResource CoralBorderBrush}"
+                                BorderThickness="1"
+                                Visibility="{Binding HasExportError, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconWarning}" Fill="{StaticResource CoralBrush}"
+                                          Width="13" Height="13" Stretch="Uniform" VerticalAlignment="Top" Margin="0,1,0,0" />
+                                    <TextBlock Text="{Binding ExportError}"
+                                               Foreground="{StaticResource CoralTextBrush}"
+                                               FontSize="11.5"
+                                               TextWrapping="Wrap"
+                                               Margin="7,0,0,0" />
+                                </StackPanel>
+                                <TextBox Text="{Binding ExportDetail, Mode=OneWay}"
+                                         IsReadOnly="True"
+                                         TextWrapping="Wrap"
+                                         MaxHeight="110"
+                                         VerticalScrollBarVisibility="Auto"
+                                         FontFamily="{StaticResource MonoFont}"
+                                         FontSize="9.5"
+                                         Margin="0,8,0,0"
+                                         AutomationProperties.Name="Detalhe técnico do erro" />
+                                <Button Style="{StaticResource LinkButton}"
+                                        HorizontalAlignment="Left"
+                                        FontSize="10"
+                                        Content="Copiar detalhe técnico"
+                                        Margin="0,6,0,0"
+                                        Command="{Binding CopyExportDetailCommand}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- result -->
+                        <Border Margin="0,14,0,0"
+                                Padding="12,10"
+                                CornerRadius="10"
+                                Background="{StaticResource CyanWash}"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1"
+                                Visibility="{Binding HasLastExport, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconCheck}" Fill="{StaticResource CyanBrush}"
+                                          Width="12" Height="12" Stretch="Uniform" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding LastExportPath}"
+                                               FontFamily="{StaticResource MonoFont}"
+                                               FontSize="9.5"
+                                               Foreground="{StaticResource MutedBrush}"
+                                               TextTrimming="CharacterEllipsis"
+                                               Margin="7,0,0,0"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <Button Style="{StaticResource GhostButton}" MinHeight="26" Padding="10,3" FontSize="10.5"
+                                            Content="Abrir arquivo"
+                                            Command="{Binding OpenExportFileCommand}" />
+                                    <Button Style="{StaticResource GhostButton}" MinHeight="26" Padding="10,3" FontSize="10.5"
+                                            Margin="6,0,0,0"
+                                            Content="Abrir pasta"
+                                            Command="{Binding OpenExportFolderCommand}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <Grid Grid.Row="2" Margin="0,16,0,0">
+                    <TextBlock Text="O render roda em segundo plano; você pode continuar editando."
+                               Style="{StaticResource CaptionText}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"
+                               MaxWidth="300"
+                               HorizontalAlignment="Left" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Style="{StaticResource GhostButton}"
+                                Content="Fechar"
+                                Command="{Binding CloseExportCommand}"
+                                MinWidth="80" />
+                        <Button Style="{StaticResource PrimaryButton}"
+                                Content="Exportar"
+                                Margin="8,0,0,0"
+                                MinWidth="110"
+                                Command="{Binding ExportCommand}"
+                                AutomationProperties.Name="Iniciar exportação" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Border>
+    </Border>
+</Grid>
 </UserControl>

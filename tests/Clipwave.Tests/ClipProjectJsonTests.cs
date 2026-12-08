@@ -35,7 +35,9 @@ public sealed class ClipProjectJsonTests
         Assert.Equal(0.5, item.TimelineStart);
         Assert.Equal(1.5, item.Speed);
         Assert.Equal(80, item.Volume);
+        Assert.True(item.Muted);
         Assert.Equal("blur", Assert.Single(item.Effects).TypeId);
+        Assert.False(item.Effects[0].Enabled);
         Assert.Equal("3.5", item.Effects[0].Parameters["sigma"]);
 
         var text = loaded.Tracks[1];
@@ -201,7 +203,8 @@ public sealed class ClipProjectJsonTests
         var videoItem = TestProjects.Media("clips/game.mp4", 1, 4, 0.5, 1.5);
         videoItem.Id = "item-1";
         videoItem.Volume = 80;
-        videoItem.Effects.Add(new EffectInstance { TypeId = "blur", Parameters = { ["sigma"] = "3.5" } });
+        videoItem.Muted = true;
+        videoItem.Effects.Add(new EffectInstance { TypeId = "blur", Enabled = false, Parameters = { ["sigma"] = "3.5" } });
 
         project.Tracks.Add(TestProjects.Track(TrackKind.Video, "Vídeo", videoItem));
         project.Tracks.Add(TestProjects.Track(TrackKind.Text, "Texto", TestProjects.Text("Olá!", 2, 1.5, overlay =>

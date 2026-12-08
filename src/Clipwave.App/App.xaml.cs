@@ -4,6 +4,8 @@ using Clipwave.App.Services;
 using Clipwave.App.ViewModels;
 using Clipwave.Core.Capture;
 using Clipwave.Core.Editing;
+using Clipwave.Core.Editing.Playback;
+using Clipwave.Core.Editing.Render;
 using Clipwave.Core.Logging;
 using Clipwave.Core.Storage;
 using Microsoft.Extensions.DependencyInjection;
@@ -105,6 +107,9 @@ public partial class App : Application
         // Capture engine (Core): replay buffer, event API, hotkeys, audio meter, ffmpeg.
         services.AddSingleton<CaptureSourceCatalog>();
         services.AddSingleton<IFfmpegTool>(_ => new FfmpegTool());
+        services.AddSingleton(sp => new RenderService(
+            sp.GetRequiredService<IFfmpegTool>(),
+            Path.Combine(paths.Logs, "render")));
         services.AddSingleton(sp => new ThumbnailService(
             sp.GetRequiredService<IFfmpegTool>(),
             sp.GetRequiredService<IClipStore>(),
@@ -137,6 +142,9 @@ public partial class App : Application
         services.AddSingleton<NavigationService>();
         services.AddSingleton<DialogService>();
         services.AddSingleton<NotificationService>();
+        services.AddSingleton(sp => new MediaPlaybackService(
+            sp.GetRequiredService<IFfmpegTool>(),
+            Path.Combine(paths.Cache, "playback")));
         services.AddSingleton<StorageWorkflow>();
         services.AddSingleton<CaptureCoordinator>();
 

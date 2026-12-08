@@ -22,6 +22,9 @@ public sealed record AppPaths
     /// <summary>Media imported from outside the data folder, referenced by projects.</summary>
     public string Media { get; }
 
+    /// <summary>Regenerable data (playback conversions, previews); safe to delete.</summary>
+    public string Cache { get; }
+
     private AppPaths(string data)
     {
         Data = data;
@@ -32,6 +35,7 @@ public sealed record AppPaths
         Settings = Path.Combine(data, "settings");
         Projects = Path.Combine(data, "projects");
         Media = Path.Combine(data, "media");
+        Cache = Path.Combine(data, "cache");
     }
 
     /// <param name="root">Explicit root; defaults to <c>CLIPWAVE_DATA_DIR</c> or <c>D:\Clipwave</c>.</param>
@@ -53,7 +57,7 @@ public sealed record AppPaths
 
     public void CreateDirectories()
     {
-        foreach (var dir in new[] { Data, Clips, Thumbnails, Logs, Buffer, Settings, Projects, Media })
+        foreach (var dir in new[] { Data, Clips, Thumbnails, Logs, Buffer, Settings, Projects, Media, Cache })
         {
             Directory.CreateDirectory(dir);
         }
