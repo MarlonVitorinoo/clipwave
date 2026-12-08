@@ -5,7 +5,15 @@ using System.Text.RegularExpressions;
 
 namespace Clipwave.Core.Capture;
 
-public sealed record FfmpegProbeInfo(TimeSpan Duration, int Width, int Height, string? VideoCodec, bool HasAudio);
+public sealed record FfmpegProbeInfo(
+    TimeSpan Duration,
+    int Width,
+    int Height,
+    string? VideoCodec,
+    bool HasAudio,
+    double? Fps = null,
+    string? AudioCodec = null,
+    int? BitrateKbps = null);
 
 public sealed class FfmpegException : Exception
 {
@@ -29,6 +37,14 @@ public interface IFfmpegTool
 
     Task<FfmpegProbeInfo> ProbeAsync(string input, CancellationToken cancellationToken = default);
     Task TrimAsync(string input, string output, TimeSpan start, TimeSpan duration, CancellationToken cancellationToken = default);
+
+    /// <summary>Frame-accurate trim: seeks after the input, so h264/aac are re-encoded.</summary>
+    Task TrimPreciseAsync(string input, string output, TimeSpan start, TimeSpan duration, CancellationToken cancellationToken = default);
+
+    Task ChangeSpeedAsync(string input, string output, double speed, CancellationToken cancellationToken = default);
+    Task SetVolumeAsync(string input, string output, double volumeDb, CancellationToken cancellationToken = default);
+    Task MuteAudioAsync(string input, string output, CancellationToken cancellationToken = default);
+    Task ExportMp4Async(string input, string output, CancellationToken cancellationToken = default);
     Task ThumbnailAsync(string input, string output, TimeSpan at, CancellationToken cancellationToken = default);
     Task ExtractTailAsync(string input, string output, TimeSpan window, TimeSpan endOffset = default, CancellationToken cancellationToken = default);
     Task RemuxToMp4Async(string input, string output, CancellationToken cancellationToken = default);
@@ -94,6 +110,83 @@ public sealed class FfmpegTool : IFfmpegTool
         {
             "-hide_banner", "-y",
             "-ss", Seconds(start), "-i", input, "-t", Seconds(duration),
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "160k",
+            "-movflags", "+faststart", output
+        }, cancellationToken);
+
+    public Task TrimPreciseAsync(string input, string output, TimeSpan start, TimeSpan duration, CancellationToken cancellationToken = default) =>
+        RunAsync(new[]
+        {
+            "-hide_banner", "-y",
+            // -ss after -i decodes from the start: frame-accurate, at the cost of re-encoding.
+            "-i", input, "-ss", Seconds(start), "-t", Seconds(duration),
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "160k",
+            "-movflags", "+faststart", output
+        }, cancellationToken);
+
+    public async Task ChangeSpeedAsync(string input, string output, double speed, CancellationToken cancellationToken = default)
+    {
+        if (speed is <= 0 or > 100)
+        {
+            throw new ArgumentOutOfRangeException(nameof(speed), speed, "speed must be in (0, 100]");
+        }
+
+        var info = await ProbeAsync(input, cancellationToken).ConfigureAwait(false);
+        var setpts = $"setpts=PTS/{(speed).ToString("0.####", CultureInfo.InvariantCulture)}";
+        var filter = info.HasAudio
+            ? $"[0:v]{setpts}[v];[0:a]{AtempoChain(speed)}[a]"
+            : $"[0:v]{setpts}[v]";
+        var arguments = new List<string>
+        {
+            "-hide_banner", "-y", "-i", input, "-filter_complex", filter, "-map", "[v]"
+        };
+        if (info.HasAudio)
+        {
+            arguments.AddRange(new[] { "-map", "[a]", "-c:a", "aac", "-b:a", "160k" });
+        }
+
+        arguments.AddRange(new[]
+        {
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+            "-movflags", "+faststart", output
+        });
+        await RunAsync(arguments, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task SetVolumeAsync(string input, string output, double volumeDb, CancellationToken cancellationToken = default)
+    {
+        var info = await ProbeAsync(input, cancellationToken).ConfigureAwait(false);
+        var arguments = new List<string> { "-hide_banner", "-y", "-i", input, "-c:v", "copy" };
+        if (info.HasAudio)
+        {
+            arguments.AddRange(new[]
+            {
+                "-af", $"volume={volumeDb.ToString("0.##", CultureInfo.InvariantCulture)}dB",
+                "-c:a", "aac", "-b:a", "160k"
+            });
+        }
+        else
+        {
+            arguments.Add("-an");
+        }
+
+        arguments.AddRange(new[] { "-movflags", "+faststart", output });
+        await RunAsync(arguments, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task MuteAudioAsync(string input, string output, CancellationToken cancellationToken = default) =>
+        await RunAsync(new[]
+        {
+            "-hide_banner", "-y", "-i", input, "-c:v", "copy", "-an",
+            "-movflags", "+faststart", output
+        }, cancellationToken).ConfigureAwait(false);
+
+    public Task ExportMp4Async(string input, string output, CancellationToken cancellationToken = default) =>
+        RunAsync(new[]
+        {
+            "-hide_banner", "-y", "-i", input,
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "160k",
             "-movflags", "+faststart", output
@@ -222,12 +315,39 @@ public sealed class FfmpegTool : IFfmpegTool
         var span = new TimeSpan(0, int.Parse(duration.Groups[1].Value), int.Parse(duration.Groups[2].Value),
             0, (int)(double.Parse(duration.Groups[3].Value, CultureInfo.InvariantCulture) * 1000));
         var video = Regex.Match(stderr, @"Video:\s*([\w-]+).*?,\s*(\d{2,5})x(\d{2,5})");
+        var fps = Regex.Match(stderr, @"(\d+(?:\.\d+)?)\s+fps");
+        var audio = Regex.Match(stderr, @"Audio:\s*([\w-]+)");
+        var bitrate = Regex.Match(stderr, @"bitrate:\s*(\d+)\s*kb/s");
         return new FfmpegProbeInfo(
             span,
             video.Success ? int.Parse(video.Groups[2].Value) : 0,
             video.Success ? int.Parse(video.Groups[3].Value) : 0,
             video.Success ? video.Groups[1].Value : null,
-            Regex.IsMatch(stderr, @"Audio:"));
+            audio.Success,
+            fps.Success ? double.Parse(fps.Groups[1].Value, CultureInfo.InvariantCulture) : null,
+            audio.Success ? audio.Groups[1].Value : null,
+            bitrate.Success ? int.Parse(bitrate.Groups[1].Value, CultureInfo.InvariantCulture) : null);
+    }
+
+    /// <summary>atempo only accepts 0.5-2.0 per instance; chain instances for larger factors.</summary>
+    private static string AtempoChain(double speed)
+    {
+        var parts = new List<string>();
+        var remaining = speed;
+        while (remaining > 2)
+        {
+            parts.Add("atempo=2");
+            remaining /= 2;
+        }
+
+        while (remaining < 0.5)
+        {
+            parts.Add("atempo=0.5");
+            remaining /= 0.5;
+        }
+
+        parts.Add($"atempo={remaining.ToString("0.####", CultureInfo.InvariantCulture)}");
+        return string.Join(',', parts);
     }
 
     private async Task<string> RunAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken, bool allowFailure = false)
