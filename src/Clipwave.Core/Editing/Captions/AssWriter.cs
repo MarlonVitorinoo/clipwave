@@ -104,6 +104,7 @@ public static class AssWriter
             if (track.Muted) continue;
             foreach (var item in track.Items)
             {
+                if (item.Muted) continue;
                 if (track.Kind == TrackKind.Captions && item.Caption is { } caption)
                 {
                     var start = item.TimelineStart + caption.Start;

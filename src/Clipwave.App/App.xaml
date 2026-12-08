@@ -19,6 +19,7 @@
             <converters:DurationConverter x:Key="Duration" />
             <converters:FileSizeConverter x:Key="FileSize" />
             <converters:TriggerLabelConverter x:Key="TriggerLabel" />
+            <converters:HexBrushConverter x:Key="HexBrush" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

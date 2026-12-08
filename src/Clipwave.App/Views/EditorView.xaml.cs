@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -41,6 +42,7 @@ public partial class EditorView : UserControl
             Detach();
             _vm = vm;
             vm.PreviewSeekRequested += SeekPreview;
+            vm.PropertyChanged += OnVmPropertyChanged;
         }
 
         vm.TimelineViewportWidth = TimelineScroll.ActualWidth;
@@ -59,7 +61,46 @@ public partial class EditorView : UserControl
         if (_vm is not null)
         {
             _vm.PreviewSeekRequested -= SeekPreview;
+            _vm.PropertyChanged -= OnVmPropertyChanged;
             _vm = null;
+        }
+    }
+
+    /// <summary>
+    /// MediaElement is imperative: the source is swapped here (never by a binding) so the
+    /// previous file is closed before the next opens, and no handle survives the selection.
+    /// </summary>
+    private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_vm is null)
+        {
+            return;
+        }
+
+        switch (e.PropertyName)
+        {
+            case nameof(EditorViewModel.PreviewUri):
+                Player.Stop();
+                Player.Close();
+                PlayerMessage.Text = "";
+                if (_vm.PreviewUri is { } preview)
+                {
+                    Player.Source = preview;
+                    // LoadedBehavior=Manual: the media only opens once Play() is called.
+                    Player.Play();
+                }
+
+                break;
+            case nameof(EditorViewModel.DraftPreviewUri):
+                DraftPlayer.Stop();
+                DraftPlayer.Close();
+                if (_vm.DraftPreviewUri is { } draft)
+                {
+                    DraftPlayer.Source = draft;
+                    DraftPlayer.Play();
+                }
+
+                break;
         }
     }
 
@@ -70,6 +111,8 @@ public partial class EditorView : UserControl
         _isPlaying = false;
         Player.Stop();
         Player.Close();
+        DraftPlayer.Stop();
+        DraftPlayer.Close();
         PlayerMessage.Text = "";
         PositionText.Text = "0:00 / 0:00";
         PlayButton.Icon = Icon("IconPlay");
@@ -103,7 +146,18 @@ public partial class EditorView : UserControl
     {
         _isPlaying = false;
         PlayButton.Icon = Icon("IconPlay");
-        PlayerMessage.Text = "Não foi possível reproduzir este vídeo.";
+        var detail = e.ErrorException?.Message ?? "erro desconhecido do MediaElement";
+        PlayerMessage.Text = $"Não foi possível reproduzir este vídeo.\n{detail}";
+        PlayerMessage.ToolTip = e.ErrorException?.ToString() ?? detail;
+    }
+
+    private void DraftPlayer_MediaOpened(object sender, RoutedEventArgs e) => DraftPlayer.Play();
+
+    private void DraftPlayer_MediaFailed(object sender, ExceptionRoutedEventArgs e)
+    {
+        var detail = e.ErrorException?.Message ?? "erro desconhecido do MediaElement";
+        PlayerMessage.Text = $"Não foi possível reproduzir a prévia renderizada.\n{detail}";
+        PlayerMessage.ToolTip = e.ErrorException?.ToString() ?? detail;
     }
 
     private void PlayPause_Click(object sender, RoutedEventArgs e)
@@ -243,6 +297,14 @@ public partial class EditorView : UserControl
         if (sender is MenuItem { DataContext: TimelineTrackViewModel track } && DataContext is EditorViewModel vm)
         {
             vm.RemoveTrackCommand.Execute(track);
+        }
+    }
+
+    private void TrackHeader_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TimelineTrackViewModel track })
+        {
+            _vm?.SelectTrack(track);
         }
     }
 

@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Clipwave.App.Services;
 using Clipwave.Core.Capture;
 using Clipwave.Core.Editing;
+using Clipwave.Core.Editing.Playback;
 using Clipwave.Core.Logging;
 using Clipwave.Core.Models;
 using Clipwave.Core.Storage;
@@ -32,11 +33,13 @@ public partial class LibraryViewModel : ObservableObject
     private readonly DialogService _dialogs;
     private readonly NotificationService _notifications;
     private readonly IFfmpegTool _ffmpeg;
+    private readonly MediaPlaybackService _playback;
     private readonly ThumbnailService _thumbnails;
     private readonly AppLogger _logger;
     private readonly AppPaths _paths;
 
     private CancellationTokenSource? _debounce;
+    private CancellationTokenSource? _mediaCts;
     private readonly HashSet<string> _thumbnailQueue = new(StringComparer.Ordinal);
     private readonly HashSet<string> _probed = new(StringComparer.Ordinal);
     private int _pagesLoaded = 1;
@@ -49,6 +52,7 @@ public partial class LibraryViewModel : ObservableObject
         DialogService dialogs,
         NotificationService notifications,
         IFfmpegTool ffmpeg,
+        MediaPlaybackService playback,
         ThumbnailService thumbnails,
         AppLogger logger,
         AppPaths paths)
@@ -57,6 +61,7 @@ public partial class LibraryViewModel : ObservableObject
         _dialogs = dialogs;
         _notifications = notifications;
         _ffmpeg = ffmpeg;
+        _playback = playback;
         _thumbnails = thumbnails;
         _logger = logger;
         _paths = paths;
@@ -148,6 +153,12 @@ public partial class LibraryViewModel : ObservableObject
     private Uri? _mediaUri;
 
     [ObservableProperty]
+    private bool _isPreparingMedia;
+
+    [ObservableProperty]
+    private string _mediaStatus = "";
+
+    [ObservableProperty]
     private bool _hasSelection;
 
     public string TrimRangeLabel => ClipEditMath.FormatTime(Math.Max(0, TrimEnd - TrimStart));
@@ -195,7 +206,7 @@ public partial class LibraryViewModel : ObservableObject
 
         var sameClip = _selectedId == value.Meta.Id;
         _selectedId = value.Meta.Id;
-        MediaUri = new Uri(value.FilePath);
+        _ = PrepareMediaAsync(value);
 
         if (!sameClip)
         {
@@ -281,6 +292,69 @@ public partial class LibraryViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Resolves a clip into something MediaElement can play (converting WebM/MKV/unsupported
+    /// codecs to a cached MP4 in the background) before publishing <see cref="MediaUri"/>.
+    /// </summary>
+    private async Task PrepareMediaAsync(ClipItemViewModel clip)
+    {
+        CancelMediaPreparation();
+        MediaUri = null;
+        MediaStatus = "";
+
+        if (!File.Exists(clip.FilePath))
+        {
+            MediaStatus = "Arquivo do clipe não encontrado.";
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _mediaCts = cts;
+        IsPreparingMedia = true;
+        MediaStatus = "Preparando vídeo…";
+        try
+        {
+            var source = await _playback.PrepareAsync(clip.FilePath, cts.Token);
+            if (cts.IsCancellationRequested)
+            {
+                return;
+            }
+
+            MediaUri = new Uri(source.Path);
+            MediaStatus = source.Converted ? "Convertido para MP4 para reprodução." : "";
+        }
+        catch (OperationCanceledException)
+        {
+            // another clip was selected while converting
+        }
+        catch (Exception error)
+        {
+            if (!cts.IsCancellationRequested)
+            {
+                MediaStatus = $"Não foi possível abrir o vídeo: {error.Message}";
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_mediaCts, cts))
+            {
+                _mediaCts = null;
+                IsPreparingMedia = false;
+            }
+
+            cts.Dispose();
+        }
+    }
+
+    private void CancelMediaPreparation()
+    {
+        var cts = _mediaCts;
+        _mediaCts = null;
+        IsPreparingMedia = false;
+        // Only cancel here: the preparing task owns the dispose once it finishes.
+        cts?.Cancel();
+    }
+
     [RelayCommand]
     private void LoadMore()
     {
@@ -314,6 +388,7 @@ public partial class LibraryViewModel : ObservableObject
     {
         // Explicit close releases the player; reopening the same clip must reload it.
         CloseMediaRequested?.Invoke();
+        CancelMediaPreparation();
         MediaUri = null;
         _selectedId = null;
         SelectedClip = null;
@@ -399,6 +474,7 @@ public partial class LibraryViewModel : ObservableObject
 
         // Release the player's file handle no matter which clip was deleted.
         CloseMediaRequested?.Invoke();
+        CancelMediaPreparation();
         MediaUri = null;
         _selectedId = null;
 
@@ -566,6 +642,7 @@ public partial class LibraryViewModel : ObservableObject
 
                 // The new file is ready: only now release the player's handle on the original.
                 CloseMediaRequested?.Invoke();
+                CancelMediaPreparation();
                 MediaUri = null;
                 _selectedId = null;
 

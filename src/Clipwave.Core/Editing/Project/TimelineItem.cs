@@ -24,6 +24,9 @@ public sealed class TimelineItem
     /// <summary>Item volume in percent (0-200).</summary>
     public double Volume { get; set; } = 100;
 
+    /// <summary>Off: the item is neither drawn nor mixed (text/captions are not burned either).</summary>
+    public bool Muted { get; set; }
+
     public List<EffectInstance> Effects { get; set; } = new();
 
     public TextOverlay? Text { get; set; }
@@ -55,6 +58,9 @@ public sealed class TimelineItem
 public sealed class EffectInstance
 {
     public string TypeId { get; set; } = "";
+
+    /// <summary>Off keeps the effect (and its parameters) but emits no filters.</summary>
+    public bool Enabled { get; set; } = true;
 
     /// <summary>Parameter values are invariant-culture strings ("0.5", "#00ff00").</summary>
     public Dictionary<string, string> Parameters { get; set; } = new();

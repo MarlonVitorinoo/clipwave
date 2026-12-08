@@ -98,7 +98,7 @@ public static class EditorPalette
 }
 
 /// <summary>One timeline lane: header text, palette and the laid-out item blocks.</summary>
-public sealed class TimelineTrackViewModel
+public sealed partial class TimelineTrackViewModel : ObservableObject
 {
     public TimelineTrackViewModel(TimelineTrack model, int index)
     {
@@ -123,7 +123,64 @@ public sealed class TimelineTrackViewModel
 
     public bool CanRemove { get; set; }
 
-    public string Name => string.IsNullOrWhiteSpace(Model.Name) ? KindLabel : Model.Name;
+    public string Name
+    {
+        get => string.IsNullOrWhiteSpace(Model.Name) ? KindLabel : Model.Name;
+        set
+        {
+            if (Model.Name == value) return;
+            Model.Name = value ?? "";
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(Subtitle));
+        }
+    }
+
+    public bool Muted
+    {
+        get => Model.Muted;
+        set
+        {
+            if (Model.Muted == value) return;
+            Model.Muted = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool Locked
+    {
+        get => Model.Locked;
+        set
+        {
+            if (Model.Locked == value) return;
+            Model.Locked = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public double Volume
+    {
+        get => Model.Volume;
+        set
+        {
+            var clamped = EditorLimits.ClampVolume(value);
+            if (Math.Abs(Model.Volume - clamped) < 1e-9) return;
+            Model.Volume = clamped;
+            OnPropertyChanged();
+        }
+    }
+
+    public string AudioRoleLabel
+    {
+        get => TrackLabels.AudioRole(Model.AudioRole);
+        set
+        {
+            var role = TrackLabels.ParseAudioRole(value);
+            if (Model.AudioRole == role) return;
+            Model.AudioRole = role;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(KindLabel));
+        }
+    }
 
     public string KindLabel => Model.Kind switch
     {
@@ -207,6 +264,9 @@ public sealed partial class TimelineItemViewModel : ObservableObject
         Width = Math.Max(24, TimelineLayout.TimeToPixels(Model.Duration, pixelsPerSecond));
         ShowMeta = Width >= 96;
         Waveform = IsAudio ? BuildWaveform(Math.Max(8, Width)) : null;
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(DurationLabel));
+        OnPropertyChanged(nameof(MetaLabel));
     }
 
     /// <summary>Stylised bars from the deterministic waveform helper (no audio decoding yet).</summary>

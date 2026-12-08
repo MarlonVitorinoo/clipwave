@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Text.Json;
 using System.Windows.Media;
@@ -8,7 +9,9 @@ using CommunityToolkit.Mvvm.Input;
 using Clipwave.App.Services;
 using Clipwave.Core.Capture;
 using Clipwave.Core.Editing;
+using Clipwave.Core.Editing.Playback;
 using Clipwave.Core.Editing.Project;
+using Clipwave.Core.Editing.Render;
 using Clipwave.Core.Models;
 using Clipwave.Core.Storage;
 
@@ -28,16 +31,24 @@ public partial class EditorViewModel : ObservableObject
 
     private readonly IClipStore _clips;
     private readonly IFfmpegTool _ffmpeg;
+    private readonly RenderService _render;
+    private readonly MediaPlaybackService _playback;
     private readonly DialogService _dialogs;
     private readonly NotificationService _notifications;
     private readonly AppPaths _paths;
     private readonly DispatcherTimer _autosave;
+    private readonly DispatcherTimer _historyDebounce;
     private readonly List<MediaBinItemViewModel> _allMedia = new();
     private readonly Dictionary<string, double> _sourceDurations = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _imported = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, ImageSource> _thumbnails = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _selectedIds = new(StringComparer.Ordinal);
     private string? _primaryId;
+    private string? _selectedTrackId;
+    private string? _lastPreviewItemId;
+    private CancellationTokenSource? _previewCts;
+    private TimelineTrackViewModel? _trackSubscribed;
+    private bool _syncingProperties;
 
     private ClipProject _project;
     private ProjectHistory _history;
@@ -47,12 +58,16 @@ public partial class EditorViewModel : ObservableObject
     public EditorViewModel(
         IClipStore clips,
         IFfmpegTool ffmpeg,
+        RenderService render,
+        MediaPlaybackService playback,
         DialogService dialogs,
         NotificationService notifications,
         AppPaths paths)
     {
         _clips = clips;
         _ffmpeg = ffmpeg;
+        _render = render;
+        _playback = playback;
         _dialogs = dialogs;
         _notifications = notifications;
         _paths = paths;
@@ -66,6 +81,12 @@ public partial class EditorViewModel : ObservableObject
             _autosave.Stop();
             Autosave();
         };
+
+        // Slider/text edits apply live; the undo snapshot is taken once the value settles.
+        _historyDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+        _historyDebounce.Tick += (_, _) => FlushPendingHistory();
+
+        _render.RenderProgress += OnRenderProgress;
 
         _clips.Changed += OnClipsChanged;
         ReloadLibraryMedia();
@@ -101,6 +122,7 @@ public partial class EditorViewModel : ObservableObject
 
     // ---- selection ----
     [ObservableProperty] private TimelineItemViewModel? _selectedItem;
+    [ObservableProperty] private TimelineTrackViewModel? _selectedTrack;
     [ObservableProperty] private string _trimStartText = "";
     [ObservableProperty] private string _trimEndText = "";
     [ObservableProperty] private string _trimDurationText = "";
@@ -113,6 +135,8 @@ public partial class EditorViewModel : ObservableObject
     [ObservableProperty] private string _previewTitle = "Nenhum item selecionado";
     [ObservableProperty] private double _previewInSeconds;
     [ObservableProperty] private double _previewOutSeconds;
+    [ObservableProperty] private bool _isPreparingPreview;
+    [ObservableProperty] private string _previewStatus = "";
 
     // ---- tracks ----
     [ObservableProperty] private string _newTrackKind = "Áudio";
@@ -199,6 +223,11 @@ public partial class EditorViewModel : ObservableObject
 
     partial void OnSelectedItemChanged(TimelineItemViewModel? value)
     {
+        if (value is not null && SelectedTrack is not null)
+        {
+            SelectedTrack = null;
+        }
+
         foreach (var item in Tracks.SelectMany(track => track.Items))
         {
             item.IsSelected = _selectedIds.Contains(item.Model.Id);
@@ -206,7 +235,9 @@ public partial class EditorViewModel : ObservableObject
 
         if (value is null)
         {
+            CancelPreviewPreparation();
             PreviewUri = null;
+            PreviewStatus = "";
             PreviewTitle = "Nenhum item selecionado";
             PreviewInSeconds = 0;
             PreviewOutSeconds = 0;
@@ -217,20 +248,70 @@ public partial class EditorViewModel : ObservableObject
         else
         {
             var item = value.Model;
-            var absolute = ResolveMedia(item.SourcePath);
-            PreviewUri = absolute is not null && File.Exists(absolute) ? new Uri(absolute) : null;
             PreviewTitle = value.Title;
             PreviewInSeconds = item.SourceIn;
             PreviewOutSeconds = item.SourceOut;
             TrimStartText = TimelineLayout.FormatTimecode(item.SourceIn);
             TrimEndText = TimelineLayout.FormatTimecode(item.SourceOut);
             UpdateTrimDuration();
-            PreviewSeekRequested?.Invoke(item.SourceIn);
+            _ = PreparePreviewAsync(item);
+            if (_lastPreviewItemId != item.Id)
+            {
+                _lastPreviewItemId = item.Id;
+                PreviewSeekRequested?.Invoke(item.SourceIn);
+            }
         }
 
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(SelectionTitle));
+        OnPropertyChanged(nameof(HasPanelSelection));
+        SyncProperties();
         NotifySelectionCommands();
+    }
+
+    /// <summary>Selects a track (header click); the item selection is cleared.</summary>
+    public void SelectTrack(TimelineTrackViewModel? track)
+    {
+        if (track is null)
+        {
+            return;
+        }
+
+        _selectedIds.Clear();
+        _primaryId = null;
+        SelectedItem = null;
+        SelectedTrack = track;
+    }
+
+    partial void OnSelectedTrackChanged(TimelineTrackViewModel? value)
+    {
+        if (_trackSubscribed is not null)
+        {
+            _trackSubscribed.PropertyChanged -= OnSelectedTrackPropertyChanged;
+        }
+
+        _trackSubscribed = value;
+        if (value is not null)
+        {
+            value.PropertyChanged += OnSelectedTrackPropertyChanged;
+        }
+
+        _selectedTrackId = value?.Model.Id;
+        OnPropertyChanged(nameof(HasTrackSelection));
+        OnPropertyChanged(nameof(HasPanelSelection));
+        OnPropertyChanged(nameof(HasTrackAudioRole));
+        SyncProperties();
+    }
+
+    private void OnSelectedTrackPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_syncingProperties)
+        {
+            return;
+        }
+
+        MarkDirty();
+        QueueHistory();
     }
 
     /// <summary>Selects one item; additive (Ctrl+click) toggles it in the current set.</summary>
@@ -374,8 +455,12 @@ public partial class EditorViewModel : ObservableObject
         PlayheadSeconds = 0;
         IsDirty = false;
         AutosaveLabel = "";
+        _selectedIds.Clear();
+        _primaryId = null;
+        _selectedTrackId = null;
         RebuildTracks();
         SelectedItem = null;
+        SelectedTrack = null;
         RebuildLayout();
     }
 
@@ -427,6 +512,7 @@ public partial class EditorViewModel : ObservableObject
 
     private void ApplyHistory(Func<ClipProject> step)
     {
+        FlushPendingHistory();
         try
         {
             _project = step();
@@ -439,6 +525,8 @@ public partial class EditorViewModel : ObservableObject
         var selectedId = SelectedItem?.Model.Id;
         RefreshFromProject(selectedId);
         MarkDirty();
+        UndoCommand.NotifyCanExecuteChanged();
+        RedoCommand.NotifyCanExecuteChanged();
     }
 
     // ===================== tracks =====================
@@ -495,19 +583,27 @@ public partial class EditorViewModel : ObservableObject
     [RelayCommand]
     private void ToggleTrackMute(TimelineTrackViewModel? track)
     {
-        if (track is not null)
+        if (track is null)
         {
-            Commit(() => track.Model.Muted = !track.Model.Muted);
+            return;
         }
+
+        track.Muted = !track.Muted;
+        MarkDirty();
+        QueueHistory();
     }
 
     [RelayCommand]
     private void ToggleTrackLock(TimelineTrackViewModel? track)
     {
-        if (track is not null)
+        if (track is null)
         {
-            Commit(() => track.Model.Locked = !track.Model.Locked);
+            return;
         }
+
+        track.Locked = !track.Locked;
+        MarkDirty();
+        QueueHistory();
     }
 
     /// <summary>Zoom that makes the whole project (plus a second of margin) fit the visible timeline.</summary>
@@ -1063,11 +1159,81 @@ public partial class EditorViewModel : ObservableObject
         PreviewSeekRequested?.Invoke(item.SourceIn + local * Math.Max(0.01, item.Speed));
     }
 
+    /// <summary>
+    /// Resolves the selected item's source and, when MediaElement cannot open it, converts it
+    /// to MP4 in the background. The URI is only published once the file is playable.
+    /// </summary>
+    private async Task PreparePreviewAsync(TimelineItem item)
+    {
+        CancelPreviewPreparation();
+        PreviewUri = null;
+        PreviewStatus = "";
+
+        var absolute = ResolveMedia(item.SourcePath);
+        if (absolute is null)
+        {
+            return;
+        }
+
+        if (!File.Exists(absolute))
+        {
+            PreviewStatus = "Mídia não encontrada.";
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _previewCts = cts;
+        IsPreparingPreview = true;
+        PreviewStatus = "Preparando vídeo…";
+        try
+        {
+            var source = await _playback.PrepareAsync(absolute, cts.Token);
+            if (cts.IsCancellationRequested)
+            {
+                return;
+            }
+
+            PreviewUri = new Uri(source.Path);
+            PreviewStatus = source.Converted ? "Convertido para MP4 para reprodução." : "";
+        }
+        catch (OperationCanceledException)
+        {
+            // selection changed while converting
+        }
+        catch (Exception error)
+        {
+            if (!cts.IsCancellationRequested)
+            {
+                PreviewStatus = $"Não foi possível preparar o vídeo: {error.Message}";
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_previewCts, cts))
+            {
+                _previewCts = null;
+                IsPreparingPreview = false;
+            }
+
+            cts.Dispose();
+        }
+    }
+
+    private void CancelPreviewPreparation()
+    {
+        var cts = _previewCts;
+        _previewCts = null;
+        IsPreparingPreview = false;
+        // Only cancel here: the preparing task owns the dispose once it finishes.
+        cts?.Cancel();
+    }
+
     // ===================== project refresh plumbing =====================
 
     /// <summary>Runs a structural change through the undo history and rebuilds the timeline.</summary>
     private bool Commit(Action change, string? selectId = null)
     {
+        FlushPendingHistory();
         var keepId = selectId ?? SelectedItem?.Model.Id;
         change();
         _project.ModifiedAt = DateTimeOffset.Now;
@@ -1088,10 +1254,66 @@ public partial class EditorViewModel : ObservableObject
         return true;
     }
 
+    /// <summary>
+    /// Applies a change that must not rebuild the timeline (a slider drag, a typed text):
+    /// the UI refreshes in place and the undo snapshot is coalesced after a short pause.
+    /// </summary>
+    private void CommitLive(Action change)
+    {
+        change();
+        _project.ModifiedAt = DateTimeOffset.Now;
+        RefreshLive();
+        MarkDirty();
+        QueueHistory();
+    }
+
+    private void QueueHistory()
+    {
+        _historyDebounce.Stop();
+        _historyDebounce.Start();
+    }
+
+    /// <summary>Pushes the pending live edits as one history step (no-op when nothing is pending).</summary>
+    private void FlushPendingHistory()
+    {
+        if (!_historyDebounce.IsEnabled)
+        {
+            return;
+        }
+
+        _historyDebounce.Stop();
+        try
+        {
+            _history.Commit(_project);
+        }
+        catch (Exception error)
+        {
+            _notifications.Notify($"Alteração inválida: {error.Message}", ToastKind.Warning);
+        }
+
+        UndoCommand.NotifyCanExecuteChanged();
+        RedoCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Re-lays the existing item views (no rebuild, so focus and selection survive).</summary>
+    private void RefreshLive()
+    {
+        RebuildLayout();
+        OnPropertyChanged(nameof(SelectedStartLabel));
+        OnPropertyChanged(nameof(SelectedDurationLabel));
+        OnPropertyChanged(nameof(SelectionTitle));
+        UpdateTrimDuration();
+    }
+
     private void RefreshFromProject(string? selectId = null)
     {
         RebuildTracks();
         RebuildLayout();
+
+        if (SelectedItem is null && _selectedTrackId is not null)
+        {
+            SelectedTrack = Tracks.FirstOrDefault(track => track.Model.Id == _selectedTrackId);
+        }
 
         var byId = Tracks.SelectMany(track => track.Items)
             .ToDictionary(item => item.Model.Id, StringComparer.Ordinal);

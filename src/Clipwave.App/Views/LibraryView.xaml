@@ -359,13 +359,12 @@
                                 ClipToBounds="True">
                             <Grid>
                                 <MediaElement x:Name="Player"
-                                              Height="170"
+                                              Height="201"
                                               Stretch="Uniform"
                                               LoadedBehavior="Manual"
                                               UnloadedBehavior="Manual"
                                               ScrubbingEnabled="True"
                                               Volume="0.8"
-                                              Source="{Binding MediaUri}"
                                               MediaOpened="Player_MediaOpened"
                                               MediaEnded="Player_MediaEnded"
                                               MediaFailed="Player_MediaFailed" />
@@ -378,6 +377,17 @@
                                            HorizontalAlignment="Center"
                                            Margin="18"
                                            IsHitTestVisible="False" />
+                                <StackPanel VerticalAlignment="Bottom"
+                                            HorizontalAlignment="Center"
+                                            Margin="0,0,0,12"
+                                            Visibility="{Binding IsPreparingMedia, Converter={StaticResource BoolToVisibility}}">
+                                    <ProgressBar IsIndeterminate="True" Width="140" Height="3" />
+                                    <TextBlock Text="{Binding MediaStatus}"
+                                               FontSize="10"
+                                               Foreground="{StaticResource MutedBrush}"
+                                               HorizontalAlignment="Center"
+                                               Margin="0,4,0,0" />
+                                </StackPanel>
                             </Grid>
                         </Border>
 
