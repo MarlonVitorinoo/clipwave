@@ -4,6 +4,12 @@ public sealed class CaptureSettings
 {
     public string? SourceId { get; set; }
     public string? SourceName { get; set; }
+    /// <summary>Follow the foreground window and pick the source automatically.</summary>
+    public bool AutoDetectForeground { get; set; } = true;
+    /// <summary>"auto", "window" or "display" - see <see cref="CaptureMode"/>.</summary>
+    public string CaptureMode { get; set; } = "auto";
+    /// <summary>Explicit manual source pick; wins over automatic resolution when it exists.</summary>
+    public string? PreferredSourceId { get; set; }
     public int Fps { get; set; } = 60;
     public int BitrateMbps { get; set; } = 20;
     public string Resolution { get; set; } = "1080p";
