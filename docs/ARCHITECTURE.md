@@ -118,6 +118,12 @@ Implementado em `Clipwave.Core/Capture` (ScreenRecorderLib 7.0.1 + NAudio 2.2.1 
 - `AudioMonitor` mede o RMS do loopback a cada ~50 ms (NAudio) sem gravar; alimenta a barra da Home e o `HighlightDetector`.
 - O projeto App é **x64** (interop nativo da captura exige plataforma explícita); Core e testes também são x64.
 
+### Detecção de primeiro plano e escolha da fonte
+
+- `ForegroundWindowWatcher` (Core, Win32) lê a janela em primeiro plano a cada ~1 s e emite `ForegroundChanged` quando ela muda; o snapshot atual é reemitido para quem assina depois. Ignora o próprio Clipwave, explorer/shell, tooltips e janelas sem título, e processos protegidos (nome ilegível). Nunca lança: falha de leitura vira ausência de evento.
+- `WindowStateClassifier` (puro) cruza `GetWindowRect`/`GetClientRect` com o retângulo do monitor da janela e o estilo (`WS_CAPTION`): cobrindo o monitor sem caption e com cliente do tamanho do monitor → fullscreen exclusivo; cobrindo o monitor com estilo de janela normal → borderless; senão janela. Como janela e monitor vêm da mesma sessão de DPI awareness, a escala cancela; o classificador só usa as métricas do monitor recebido.
+- `CaptureSourceCatalog.ResolveBestSource` decide a fonte: `auto` usa o display do monitor em fullscreen exclusivo e tenta a janela do processo nos demais casos (borderless/janela); `window` força janela; `display` força monitor. `preferredSourceId` (seleção manual) vence qualquer modo. O retorno traz a fonte, o motivo e `fellBack` (fonte pedida indisponível).
+
 ### Estratégia do replay buffer
 
 Gravação contínua em MP4 fragmentado (`IsFragmentedMp4Enabled`) em segmentos rolantes dentro de `buffer/`:
@@ -167,6 +173,9 @@ O evento alimenta o auto-clip (`ClipTrigger.AutoEvent`) quando `autoClip.enabled
 - `GameEventServer`: porta efêmera, evento válido, 400, token, 413, 404.
 - `FfmpegTool`: vídeo curto gerado pelo próprio ffmpeg (`lavfi testsrc+sine`) para probe, thumbnail, trim e tail; parsing do probe.
 - `CaptureSourceCatalog`: tolerante - nunca lança, ainda que não haja GPU/sessão.
+- `WindowStateClassifier`: janela, borderless, fullscreen, multi-monitor e retângulos com DPI.
+- `CaptureResolution`: resolução automática (fullscreen → display, janela → janela), modos manuais, seleção preferida e fallbacks.
+- `ForegroundWindowWatcher`: filtro puro (explorer, tooltip, processo protegido) e dispose seguro.
 - `HotkeyManager`: parsing de aceleradores e conflito de registro.
 
 Fixtures ficam em `.test-tmp/` (gitignored) e são removidas no dispose de cada teste.
