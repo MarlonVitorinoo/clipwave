@@ -33,7 +33,7 @@ public sealed class DialogService
         return dialog.ShowDialog() == true ? dialog.FolderName : null;
     }
 
-    public string? PickSaveFile(string title, string fileName, string filter)
+    public string? PickSaveFile(string title, string fileName, string filter, string? initialDirectory = null)
     {
         var dialog = new SaveFileDialog
         {
@@ -41,7 +41,21 @@ public sealed class DialogService
             FileName = fileName,
             Filter = filter,
             AddExtension = true,
-            OverwritePrompt = true
+            OverwritePrompt = true,
+            InitialDirectory = initialDirectory ?? ""
+        };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public string? PickOpenFile(string title, string filter, string? initialDirectory = null)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = title,
+            Filter = filter,
+            CheckFileExists = true,
+            Multiselect = false,
+            InitialDirectory = initialDirectory ?? ""
         };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -19,6 +20,7 @@ public partial class MainViewModel : ObservableObject
     private readonly IStorageRelocationService _storage;
     private readonly StorageWorkflow _storageWorkflow;
     private bool _syncingNav;
+    private EditorViewModel? _editorTitleSource;
 
     public MainViewModel(
         NavigationService navigation,
@@ -28,6 +30,7 @@ public partial class MainViewModel : ObservableObject
         DialogService dialogs,
         HomeViewModel home,
         LibraryViewModel library,
+        EditorViewModel editor,
         SettingsViewModel settings,
         IStorageRelocationService storage,
         StorageWorkflow storageWorkflow)
@@ -46,6 +49,7 @@ public partial class MainViewModel : ObservableObject
         {
             new("Início", LoadIcon("IconHome"), home),
             new("Biblioteca", LoadIcon("IconLibrary"), library),
+            new("Editor", LoadIcon("IconEditor"), editor),
             new("Jogos", LoadIcon("IconGames"), null, Enabled: false),
             new("Ajustes", LoadIcon("IconSettings"), settings)
         };
@@ -101,11 +105,35 @@ public partial class MainViewModel : ObservableObject
         {
             HomeViewModel => "Início",
             LibraryViewModel => "Biblioteca",
+            EditorViewModel => "Editor",
             SettingsViewModel => "Ajustes",
             OnboardingViewModel => "Boas-vindas",
             _ => "Clipwave"
         };
+
+        // The editor owns the project name; the shell mirrors it (with the unsaved marker).
+        if (_editorTitleSource is not null)
+        {
+            _editorTitleSource.PropertyChanged -= OnEditorTitleChanged;
+            _editorTitleSource = null;
+        }
+
+        if (value is EditorViewModel editor)
+        {
+            _editorTitleSource = editor;
+            editor.PropertyChanged += OnEditorTitleChanged;
+            CurrentPageTitle = editor.ProjectTitle;
+        }
+
         OnPropertyChanged(nameof(IsOnboarding));
+    }
+
+    private void OnEditorTitleChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(EditorViewModel.ProjectTitle) && sender is EditorViewModel editor)
+        {
+            CurrentPageTitle = editor.ProjectTitle;
+        }
     }
 
     partial void OnSelectedNavChanged(NavItem? value)

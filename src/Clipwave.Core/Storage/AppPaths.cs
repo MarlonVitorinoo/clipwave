@@ -16,6 +16,12 @@ public sealed record AppPaths
     public string Buffer { get; }
     public string Settings { get; }
 
+    /// <summary>Editor projects (.cwproj) and their autosaves.</summary>
+    public string Projects { get; }
+
+    /// <summary>Media imported from outside the data folder, referenced by projects.</summary>
+    public string Media { get; }
+
     private AppPaths(string data)
     {
         Data = data;
@@ -24,6 +30,8 @@ public sealed record AppPaths
         Logs = Path.Combine(data, "logs");
         Buffer = Path.Combine(data, "buffer");
         Settings = Path.Combine(data, "settings");
+        Projects = Path.Combine(data, "projects");
+        Media = Path.Combine(data, "media");
     }
 
     /// <param name="root">Explicit root; defaults to <c>CLIPWAVE_DATA_DIR</c> or <c>D:\Clipwave</c>.</param>
@@ -45,7 +53,7 @@ public sealed record AppPaths
 
     public void CreateDirectories()
     {
-        foreach (var dir in new[] { Data, Clips, Thumbnails, Logs, Buffer, Settings })
+        foreach (var dir in new[] { Data, Clips, Thumbnails, Logs, Buffer, Settings, Projects, Media })
         {
             Directory.CreateDirectory(dir);
         }
