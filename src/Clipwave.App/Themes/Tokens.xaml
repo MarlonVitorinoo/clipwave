@@ -1,59 +1,205 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- neon tide palette -->
-    <Color x:Key="BgColor">#FF08090F</Color>
-    <Color x:Key="SurfaceColor">#FF0F1120</Color>
-    <Color x:Key="SurfaceRaisedColor">#FF151830</Color>
-    <Color x:Key="BorderColor">#FF232846</Color>
-    <Color x:Key="TextColor">#FFF2F3FA</Color>
-    <Color x:Key="MutedColor">#FF8B90AD</Color>
-    <Color x:Key="CyanColor">#FF6EE7FF</Color>
-    <Color x:Key="VioletColor">#FF8B5CF6</Color>
-    <Color x:Key="CoralColor">#FFFF6B6B</Color>
-    <Color x:Key="AmberColor">#FFFFB86B</Color>
+    <!-- ============================================================
+         Midnight Wave · design tokens (docs/DESIGN.md §2)
+         Source of truth for color, shape, shadow and motion.
+         ============================================================ -->
 
+    <!-- Base and surfaces -->
+    <Color x:Key="BgColor">#FF0B0A10</Color>
+    <Color x:Key="BgDeepColor">#FF08070C</Color>
+    <Color x:Key="SurfaceColor">#FF13111B</Color>
+    <Color x:Key="ElevatedColor">#FF1A1726</Color>
+    <Color x:Key="Elevated2Color">#FF211C30</Color>
+    <Color x:Key="BorderColor">#FF262138</Color>
+    <Color x:Key="BorderStrongColor">#FF332B4A</Color>
+    <Color x:Key="TrackColor">#FF2A2438</Color>
+    <Color x:Key="TrackDeepColor">#FF241E33</Color>
+    <Color x:Key="OverlayColor">#B808070C</Color>
+
+    <!-- Text -->
+    <Color x:Key="TextColor">#FFF4F1FA</Color>
+    <Color x:Key="MutedColor">#FFA9A2BE</Color>
+    <Color x:Key="MetaColor">#FF8B84A3</Color>
+
+    <!-- Accents -->
+    <Color x:Key="VioletColor">#FF8B5CF6</Color>
+    <Color x:Key="VioletSoftColor">#FFA78BFA</Color>
+    <Color x:Key="VioletDeepColor">#FF7C3AED</Color>
+    <Color x:Key="MagentaColor">#FFF45C9A</Color>
+    <Color x:Key="MagentaDeepColor">#FFC93D7E</Color>
+    <Color x:Key="CyanColor">#FF5EEAD4</Color>
+    <Color x:Key="CoralColor">#FFFF6B6B</Color>
+
+    <!-- State text -->
+    <Color x:Key="ChipActiveTextColor">#FFDCCEFF</Color>
+    <Color x:Key="LinkHoverColor">#FFC9B6FF</Color>
+    <Color x:Key="RecTextColor">#FFFFB6B6</Color>
+    <Color x:Key="RecTextStrongColor">#FFFFC2C2</Color>
+    <Color x:Key="CoralTextColor">#FFFF9C9C</Color>
+    <Color x:Key="CyanTextSoftColor">#FFA9F5EA</Color>
+    <Color x:Key="CoralBorderColor">#38FF6B6B</Color>
+
+    <!-- Solid brushes -->
     <SolidColorBrush x:Key="BgBrush" Color="{StaticResource BgColor}" />
+    <SolidColorBrush x:Key="BgDeepBrush" Color="{StaticResource BgDeepColor}" />
     <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}" />
-    <SolidColorBrush x:Key="SurfaceRaisedBrush" Color="{StaticResource SurfaceRaisedColor}" />
+    <SolidColorBrush x:Key="SurfaceRaisedBrush" Color="{StaticResource ElevatedColor}" />
+    <SolidColorBrush x:Key="ElevatedBrush" Color="{StaticResource ElevatedColor}" />
+    <SolidColorBrush x:Key="Elevated2Brush" Color="{StaticResource Elevated2Color}" />
     <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}" />
+    <SolidColorBrush x:Key="BorderStrongBrush" Color="{StaticResource BorderStrongColor}" />
     <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
     <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource MutedColor}" />
-    <SolidColorBrush x:Key="CyanBrush" Color="{StaticResource CyanColor}" />
+    <SolidColorBrush x:Key="MetaBrush" Color="{StaticResource MetaColor}" />
     <SolidColorBrush x:Key="VioletBrush" Color="{StaticResource VioletColor}" />
+    <SolidColorBrush x:Key="VioletSoftBrush" Color="{StaticResource VioletSoftColor}" />
+    <SolidColorBrush x:Key="VioletDeepBrush" Color="{StaticResource VioletDeepColor}" />
+    <SolidColorBrush x:Key="MagentaBrush" Color="{StaticResource MagentaColor}" />
+    <SolidColorBrush x:Key="MagentaDeepBrush" Color="{StaticResource MagentaDeepColor}" />
+    <SolidColorBrush x:Key="CyanBrush" Color="{StaticResource CyanColor}" />
     <SolidColorBrush x:Key="CoralBrush" Color="{StaticResource CoralColor}" />
-    <SolidColorBrush x:Key="AmberBrush" Color="{StaticResource AmberColor}" />
-    <SolidColorBrush x:Key="CoralSoftBrush" Color="#FF1E1118" />
-    <SolidColorBrush x:Key="CoralBorderBrush" Color="#FF5A2730" />
+    <SolidColorBrush x:Key="AmberBrush" Color="{StaticResource MagentaColor}" />
+    <SolidColorBrush x:Key="TrackBrush" Color="{StaticResource TrackColor}" />
+    <SolidColorBrush x:Key="TrackDeepBrush" Color="{StaticResource TrackDeepColor}" />
+    <SolidColorBrush x:Key="OverlayBrush" Color="{StaticResource OverlayColor}" />
+    <SolidColorBrush x:Key="ChipActiveTextBrush" Color="{StaticResource ChipActiveTextColor}" />
+    <SolidColorBrush x:Key="LinkHoverBrush" Color="{StaticResource LinkHoverColor}" />
+    <SolidColorBrush x:Key="RecTextBrush" Color="{StaticResource RecTextColor}" />
+    <SolidColorBrush x:Key="RecTextStrongBrush" Color="{StaticResource RecTextStrongColor}" />
+    <SolidColorBrush x:Key="CoralTextBrush" Color="{StaticResource CoralTextColor}" />
+    <SolidColorBrush x:Key="CyanTextSoftBrush" Color="{StaticResource CyanTextSoftColor}" />
 
+    <!-- Translucent washes -->
+    <SolidColorBrush x:Key="VioletWash" Color="#268B5CF6" />
+    <SolidColorBrush x:Key="VioletWashStrong" Color="#3D8B5CF6" />
+    <SolidColorBrush x:Key="CyanWash" Color="#0D5EEAD4" />
+    <SolidColorBrush x:Key="CoralWash" Color="#13FF6B6B" />
+    <SolidColorBrush x:Key="CoralWashHover" Color="#24FF6B6B" />
+    <SolidColorBrush x:Key="CoralBorder" Color="{StaticResource CoralBorderColor}" />
+    <SolidColorBrush x:Key="VioletBorder" Color="#6B8B5CF6" />
+    <SolidColorBrush x:Key="VioletGlowBrush" Color="#598B5CF6" />
+    <SolidColorBrush x:Key="WhiteWash" Color="#05FFFFFF" />
+    <SolidColorBrush x:Key="WhiteWashHover" Color="#0EFFFFFF" />
+    <SolidColorBrush x:Key="HairlineBrush" Color="#09FFFFFF" />
+    <SolidColorBrush x:Key="CoralSoftBrush" Color="#FF1E1118" />
+    <SolidColorBrush x:Key="CoralBorderBrush" Color="{StaticResource CoralBorderColor}" />
+    <SolidColorBrush x:Key="WindowBorderBrush" Color="{StaticResource BorderStrongColor}" />
+
+    <!-- Gradients -->
+    <LinearGradientBrush x:Key="ActionGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FF7C3AED" Offset="0" />
+        <GradientStop Color="#FFA843A9" Offset="0.52" />
+        <GradientStop Color="#FFC93D7E" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BrandGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FF8B5CF6" Offset="0" />
+        <GradientStop Color="#FFC84B9B" Offset="0.55" />
+        <GradientStop Color="#FFF45C9A" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="WaveGradient" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#FF5EEAD4" Offset="0" />
+        <GradientStop Color="#FF8B5CF6" Offset="0.5" />
+        <GradientStop Color="#FFF45C9A" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="ActionGradientHorizontal" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#FF7C3AED" Offset="0" />
+        <GradientStop Color="#FFA843A9" Offset="0.52" />
+        <GradientStop Color="#FFC93D7E" Offset="1" />
+    </LinearGradientBrush>
     <LinearGradientBrush x:Key="AccentGradient" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="{StaticResource CyanColor}" Offset="0" />
-        <GradientStop Color="{StaticResource VioletColor}" Offset="1" />
+        <GradientStop Color="#FF8B5CF6" Offset="0" />
+        <GradientStop Color="#FFC84B9B" Offset="0.55" />
+        <GradientStop Color="#FFF45C9A" Offset="1" />
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="AccentGradientHorizontal" StartPoint="0,0" EndPoint="1,0">
-        <GradientStop Color="{StaticResource CyanColor}" Offset="0" />
-        <GradientStop Color="{StaticResource VioletColor}" Offset="1" />
+        <GradientStop Color="#FF8B5CF6" Offset="0" />
+        <GradientStop Color="#FFF45C9A" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="WaveformGradient" StartPoint="0,1" EndPoint="0,0">
+        <GradientStop Color="#FF5EEAD4" Offset="0" />
+        <GradientStop Color="#FF8B5CF6" Offset="0.5" />
+        <GradientStop Color="#FFF45C9A" Offset="1" />
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="CoralGradient" StartPoint="0,0" EndPoint="1,0">
         <GradientStop Color="#FFFF6B6B" Offset="0" />
-        <GradientStop Color="#FFFF4D8D" Offset="1" />
-    </LinearGradientBrush>
-    <LinearGradientBrush x:Key="HeroBackground" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#FF141833" Offset="0" />
-        <GradientStop Color="#FF0C0E1C" Offset="1" />
-    </LinearGradientBrush>
-    <LinearGradientBrush x:Key="HeroBorderGradient" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#FF2C3358" Offset="0" />
-        <GradientStop Color="#FF3B2D6E" Offset="1" />
-    </LinearGradientBrush>
-    <LinearGradientBrush x:Key="WaveformGradient" StartPoint="0,1" EndPoint="0,0">
-        <GradientStop Color="{StaticResource VioletColor}" Offset="0" />
-        <GradientStop Color="{StaticResource CyanColor}" Offset="1" />
+        <GradientStop Color="#FFF45C9A" Offset="1" />
     </LinearGradientBrush>
 
-    <!-- shape -->
+    <LinearGradientBrush x:Key="CardGradient" StartPoint="0,0.5" EndPoint="0,1">
+        <GradientStop Color="#9E1A1726" Offset="0" />
+        <GradientStop Color="#EB13111B" Offset="0.62" />
+        <GradientStop Color="#FF13111B" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="SidebarGradient" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#851A1726" Offset="0" />
+        <GradientStop Color="#480B0A10" Offset="0.55" />
+        <GradientStop Color="#8C0B0A10" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="HeroBackground" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FF1A1425" Offset="0" />
+        <GradientStop Color="#FF121019" Offset="0.6" />
+        <GradientStop Color="#FF0F0D16" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="HeroBorderGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FF2E2545" Offset="0" />
+        <GradientStop Color="#FF3B2D5E" Offset="1" />
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="HeroGlowViolet" GradientOrigin="0.96,0" Center="0.96,0" RadiusX="1.2" RadiusY="1.4">
+        <GradientStop Color="#388B5CF6" Offset="0" />
+        <GradientStop Color="#008B5CF6" Offset="1" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="HeroGlowMagenta" GradientOrigin="0.68,1.2" Center="0.68,1.2" RadiusX="0.9" RadiusY="1.2">
+        <GradientStop Color="#1AF45C9A" Offset="0" />
+        <GradientStop Color="#00F45C9A" Offset="1" />
+    </RadialGradientBrush>
+    <LinearGradientBrush x:Key="NavActiveGradient" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#338B5CF6" Offset="0" />
+        <GradientStop Color="#0B8B5CF6" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="DialInnerGradient" StartPoint="0.5,0" EndPoint="0.5,1">
+        <GradientStop Color="#FF221A35" Offset="0" />
+        <GradientStop Color="#FF100D18" Offset="0.68" />
+        <GradientStop Color="#FF0B0910" Offset="1" />
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="VioletAmbientGlow" GradientOrigin="0.5,0.5" Center="0.5,0.5">
+        <GradientStop Color="#428B5CF6" Offset="0" />
+        <GradientStop Color="#008B5CF6" Offset="1" />
+    </RadialGradientBrush>
+
+    <!-- Shape -->
+    <CornerRadius x:Key="R6">6</CornerRadius>
+    <CornerRadius x:Key="R8">8</CornerRadius>
+    <CornerRadius x:Key="R10">10</CornerRadius>
+    <CornerRadius x:Key="R12">12</CornerRadius>
+    <CornerRadius x:Key="R14">14</CornerRadius>
+    <CornerRadius x:Key="R16">16</CornerRadius>
+    <CornerRadius x:Key="R18">18</CornerRadius>
+    <CornerRadius x:Key="R20">20</CornerRadius>
+    <CornerRadius x:Key="R22">22</CornerRadius>
     <CornerRadius x:Key="RadiusSm">10</CornerRadius>
     <CornerRadius x:Key="RadiusMd">16</CornerRadius>
     <CornerRadius x:Key="RadiusLg">24</CornerRadius>
+    <CornerRadius x:Key="PillRadius">999</CornerRadius>
+
+    <!-- Strokes -->
+    <Thickness x:Key="HairlineThickness">1</Thickness>
+    <Thickness x:Key="FocusRingThickness">2</Thickness>
+
+    <!-- Motion -->
+    <Duration x:Key="DurationFast">0:0:0.12</Duration>
+    <Duration x:Key="DurationBase">0:0:0.16</Duration>
+    <Duration x:Key="DurationSlow">0:0:0.20</Duration>
+    <Duration x:Key="DurationRecPulse">0:0:1.8</Duration>
+    <Duration x:Key="DurationEq">0:0:1.2</Duration>
+    <CubicEase x:Key="EaseOut" EasingMode="EaseOut" />
+
+    <!-- Elevation -->
+    <DropShadowEffect x:Key="ShadowE1" BlurRadius="42" ShadowDepth="18" Direction="270" Opacity="0.55" Color="#FF000000" />
+    <DropShadowEffect x:Key="ShadowE2Hover" BlurRadius="44" ShadowDepth="20" Direction="270" Opacity="0.5" Color="#FF8B5CF6" />
+    <DropShadowEffect x:Key="ShadowE3" BlurRadius="60" ShadowDepth="26" Direction="270" Opacity="0.6" Color="#FF000000" />
+    <DropShadowEffect x:Key="ShadowActionGlow" BlurRadius="26" ShadowDepth="10" Direction="270" Opacity="0.55" Color="#FF8B5CF6" />
+    <DropShadowEffect x:Key="ShadowRecGlow" BlurRadius="24" ShadowDepth="0" Direction="0" Opacity="0.45" Color="#FFFF6B6B" />
 
 </ResourceDictionary>

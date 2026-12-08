@@ -16,6 +16,9 @@
             <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
             <converters:NullToVisibilityConverter x:Key="NullToVisibility" />
             <converters:EqualsToVisibilityConverter x:Key="EqualsToVisibility" />
+            <converters:DurationConverter x:Key="Duration" />
+            <converters:FileSizeConverter x:Key="FileSize" />
+            <converters:TriggerLabelConverter x:Key="TriggerLabel" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

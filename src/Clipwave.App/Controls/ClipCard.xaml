@@ -3,82 +3,219 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:Clipwave.App.Controls"
              x:Name="Root">
-    <Border Background="{StaticResource SurfaceBrush}"
+    <Border x:Name="Card"
+            Background="{StaticResource SurfaceBrush}"
             BorderBrush="{StaticResource BorderBrush}"
             BorderThickness="1"
-            CornerRadius="16"
-            Padding="12">
+            CornerRadius="14">
         <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
-            <Button Grid.Column="0"
-                    Width="112"
-                    Height="64"
-                    Style="{StaticResource ThumbButton}"
-                    Command="{Binding OpenCommand, ElementName=Root}"
-                    CommandParameter="{Binding ClipItem, ElementName=Root}"
-                    ToolTip="Abrir clipe">
-                <Grid>
-                    <Border CornerRadius="10">
-                        <Border.Background>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                <GradientStop Color="#2B2350" Offset="0" />
-                                <GradientStop Color="#12384A" Offset="1" />
-                            </LinearGradientBrush>
-                        </Border.Background>
-                    </Border>
-                    <Path Data="{StaticResource IconPlay}"
-                          Fill="#FFFFFF"
-                          Width="18"
-                          Height="18"
-                          Stretch="Uniform"
-                          HorizontalAlignment="Center"
-                          VerticalAlignment="Center"
-                          Opacity="0.92" />
-                </Grid>
-            </Button>
+            <!-- cover -->
+            <Border Grid.Row="0" Height="112" CornerRadius="13,13,0,0" ClipToBounds="True">
+                <Button Style="{StaticResource ThumbButton}"
+                        Command="{Binding OpenCommand, ElementName=Root}"
+                        CommandParameter="{Binding ClipItem, ElementName=Root}"
+                        ToolTip="Abrir clipe"
+                        AutomationProperties.Name="Abrir clipe">
+                    <Grid>
+                        <Border>
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#FF2B2350" Offset="0" />
+                                    <GradientStop Color="#FF1A1530" Offset="0.55" />
+                                    <GradientStop Color="#FF12384A" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <Path Data="{StaticResource IconWave}"
+                              Fill="{StaticResource WaveGradient}"
+                              Width="150"
+                              Height="54"
+                              Stretch="Uniform"
+                              Opacity="0.20"
+                              HorizontalAlignment="Right"
+                              VerticalAlignment="Center"
+                              Margin="0,0,-12,0" />
+                        <Border VerticalAlignment="Bottom" Height="72">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#00000000" Offset="0" />
+                                    <GradientStop Color="#B3000000" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
 
-            <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
-                <TextBlock Text="{Binding ClipItem.Title, ElementName=Root}"
-                           Style="{StaticResource H3Text}"
-                           TextTrimming="CharacterEllipsis" />
-                <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
-                    <TextBlock Text="{Binding ClipItem.Game, ElementName=Root}" Style="{StaticResource BodyMutedText}" />
-                    <TextBlock Text="  •  " Foreground="{StaticResource MutedBrush}" FontSize="12" />
-                    <TextBlock Text="{Binding ClipItem.CreatedAt, ElementName=Root, StringFormat='{}{0:dd MMM yyyy, HH:mm}'}"
-                               Style="{StaticResource BodyMutedText}" />
+                        <!-- trigger badge -->
+                        <Border HorizontalAlignment="Left"
+                                VerticalAlignment="Top"
+                                Margin="9"
+                                Background="{StaticResource OverlayBrush}"
+                                BorderBrush="#17FFFFFF"
+                                BorderThickness="1"
+                                CornerRadius="5"
+                                Padding="6,2">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="4" Height="4" VerticalAlignment="Center">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Setter Property="Fill" Value="{StaticResource MetaBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ClipItem.Trigger, ElementName=Root}" Value="AutoAudio">
+                                                    <Setter Property="Fill" Value="{StaticResource CyanBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding ClipItem.Trigger, ElementName=Root}" Value="AutoScene">
+                                                    <Setter Property="Fill" Value="{StaticResource CyanBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding ClipItem.Trigger, ElementName=Root}" Value="AutoEvent">
+                                                    <Setter Property="Fill" Value="{StaticResource VioletSoftBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
+                                <TextBlock Text="{Binding ClipItem.Trigger, ElementName=Root, Converter={StaticResource TriggerLabel}}"
+                                           Margin="5,0,0,0"
+                                           FontSize="9"
+                                           FontWeight="SemiBold">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="#FFEDE8F7" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ClipItem.Trigger, ElementName=Root}" Value="AutoAudio">
+                                                    <Setter Property="Foreground" Value="{StaticResource CyanTextSoftBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding ClipItem.Trigger, ElementName=Root}" Value="AutoScene">
+                                                    <Setter Property="Foreground" Value="{StaticResource CyanTextSoftBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding ClipItem.Trigger, ElementName=Root}" Value="AutoEvent">
+                                                    <Setter Property="Foreground" Value="{StaticResource ChipActiveTextBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- favorite indicator (always visible when favorited) -->
+                        <Border HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                Margin="9"
+                                CornerRadius="999"
+                                Background="#26F45C9A"
+                                BorderBrush="#59F45C9A"
+                                BorderThickness="1"
+                                Padding="5">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ClipItem.Favorite, ElementName=Root}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <Path Data="{StaticResource IconHeart}"
+                                  Fill="{StaticResource MagentaBrush}"
+                                  Width="9"
+                                  Height="9"
+                                  Stretch="Uniform" />
+                        </Border>
+
+                        <!-- meta row -->
+                        <Grid VerticalAlignment="Bottom" Margin="9,0,9,7">
+                            <TextBlock Text="{Binding ClipItem.Game, ElementName=Root, TargetNullValue=Sem jogo}"
+                                       FontSize="10"
+                                       FontWeight="SemiBold"
+                                       Foreground="#FFFFFFFF"
+                                       TextTrimming="CharacterEllipsis"
+                                       MaxWidth="200"
+                                       HorizontalAlignment="Left" />
+                            <Border HorizontalAlignment="Right"
+                                    Background="{StaticResource OverlayBrush}"
+                                    BorderBrush="#17FFFFFF"
+                                    BorderThickness="1"
+                                    CornerRadius="4"
+                                    Padding="5,1">
+                                <TextBlock Text="{Binding ClipItem.DurationSec, ElementName=Root, Converter={StaticResource Duration}}"
+                                           FontFamily="{StaticResource MonoFont}"
+                                           FontSize="9"
+                                           Foreground="#FFFFFFFF" />
+                            </Border>
+                        </Grid>
+
+                        <!-- play affordance -->
+                        <Border Width="30" Height="30" CornerRadius="15" Background="#6608070C" BorderBrush="#33FFFFFF" BorderThickness="1">
+                            <Path Data="{StaticResource IconPlay}"
+                                  Fill="#FFFFFFFF"
+                                  Width="10"
+                                  Height="10"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  Margin="2,0,0,0" />
+                        </Border>
+                    </Grid>
+                </Button>
+            </Border>
+
+            <!-- info -->
+            <Grid Grid.Row="1" Margin="11,9,11,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" MinWidth="0">
+                    <TextBlock Text="{Binding ClipItem.Title, ElementName=Root}"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextBrush}"
+                               TextTrimming="CharacterEllipsis" />
+                    <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                        <TextBlock Text="{Binding ClipItem.CreatedAt, ElementName=Root, StringFormat='{}{0:dd MMM, HH:mm}'}"
+                                   FontSize="10"
+                                   Foreground="{StaticResource MetaBrush}" />
+                        <Ellipse Width="2" Height="2" Fill="{StaticResource MetaBrush}" Margin="6,0" VerticalAlignment="Center" Opacity="0.6" />
+                        <TextBlock Text="{Binding ClipItem.SizeBytes, ElementName=Root, Converter={StaticResource FileSize}}"
+                                   FontSize="10"
+                                   Foreground="{StaticResource MetaBrush}" />
+                    </StackPanel>
                 </StackPanel>
-            </StackPanel>
-
-            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                <controls:IconButton Icon="{StaticResource IconStar}"
-                                     ToolTip="Favoritar"
-                                     AutomationProperties.Name="Favoritar"
-                                     Visibility="{Binding ToggleFavoriteCommand, ElementName=Root, Converter={StaticResource NullToVisibility}}"
-                                     Command="{Binding ToggleFavoriteCommand, ElementName=Root}"
-                                     CommandParameter="{Binding ClipItem, ElementName=Root}">
-                    <controls:IconButton.Style>
-                        <Style TargetType="{x:Type controls:IconButton}" BasedOn="{StaticResource IconButtonStyle}">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding ClipItem.Favorite, ElementName=Root}" Value="True">
-                                    <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </controls:IconButton.Style>
-                </controls:IconButton>
-                <controls:IconButton Icon="{StaticResource IconTrash}"
-                                     ToolTip="Excluir"
-                                     AutomationProperties.Name="Excluir clipe"
-                                     Tag="danger"
-                                     Visibility="{Binding DeleteCommand, ElementName=Root, Converter={StaticResource NullToVisibility}}"
-                                     Command="{Binding DeleteCommand, ElementName=Root}"
-                                     CommandParameter="{Binding ClipItem, ElementName=Root}" />
-            </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <controls:IconButton Icon="{StaticResource IconStar}"
+                                         Width="26"
+                                         Height="26"
+                                         ToolTip="Favoritar"
+                                         AutomationProperties.Name="Favoritar"
+                                         Visibility="{Binding ToggleFavoriteCommand, ElementName=Root, Converter={StaticResource NullToVisibility}}"
+                                         Command="{Binding ToggleFavoriteCommand, ElementName=Root}"
+                                         CommandParameter="{Binding ClipItem, ElementName=Root}">
+                        <controls:IconButton.Style>
+                            <Style TargetType="{x:Type controls:IconButton}" BasedOn="{StaticResource IconButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ClipItem.Favorite, ElementName=Root}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource MagentaBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </controls:IconButton.Style>
+                    </controls:IconButton>
+                    <controls:IconButton Icon="{StaticResource IconTrash}"
+                                         Width="26"
+                                         Height="26"
+                                         ToolTip="Excluir"
+                                         AutomationProperties.Name="Excluir clipe"
+                                         Tag="danger"
+                                         Visibility="{Binding DeleteCommand, ElementName=Root, Converter={StaticResource NullToVisibility}}"
+                                         Command="{Binding DeleteCommand, ElementName=Root}"
+                                         CommandParameter="{Binding ClipItem, ElementName=Root}" />
+                </StackPanel>
+            </Grid>
         </Grid>
     </Border>
 </UserControl>

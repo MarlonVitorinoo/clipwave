@@ -34,4 +34,9 @@
     <ProjectReference Include="..\Clipwave.Core\Clipwave.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- OFL fonts embedded as resources; used through pack URIs in Themes/Typography.xaml. -->
+    <Resource Include="Assets\Fonts\*.ttf" />
+  </ItemGroup>
+
 </Project>
