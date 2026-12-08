@@ -9,13 +9,14 @@ public interface IForegroundWindowWatcher : IDisposable
 {
     ForegroundWindowInfo? Current { get; }
 
-    event Action<ForegroundWindowInfo>? ForegroundChanged;
+    /// <summary>Raised on change; null means nothing capturable is in front (desktop, own window, protected app).</summary>
+    event Action<ForegroundWindowInfo?>? ForegroundChanged;
 }
 
 /// <summary>
-/// Polls the foreground window (~1 s) and reports when it changes to a capturable app.
-/// Never throws to the caller: protected processes, dead windows and a missing desktop
-/// simply produce no event. The current snapshot is replayed to new subscribers.
+/// Polls the foreground window (~1 s) and reports changes, including when nothing
+/// capturable is in front. Never throws to the caller: protected processes, dead windows
+/// and a missing desktop simply produce no event. The current snapshot is replayed to new subscribers.
 /// </summary>
 public sealed class ForegroundWindowWatcher : IForegroundWindowWatcher
 {
@@ -23,7 +24,7 @@ public sealed class ForegroundWindowWatcher : IForegroundWindowWatcher
 
     private readonly Timer _timer;
     private readonly object _gate = new();
-    private Action<ForegroundWindowInfo>? _changed;
+    private Action<ForegroundWindowInfo?>? _changed;
     private ForegroundWindowInfo? _current;
     private bool _disposed;
 
@@ -46,7 +47,7 @@ public sealed class ForegroundWindowWatcher : IForegroundWindowWatcher
         }
     }
 
-    public event Action<ForegroundWindowInfo>? ForegroundChanged
+    public event Action<ForegroundWindowInfo?>? ForegroundChanged
     {
         add
         {
@@ -121,12 +122,8 @@ public sealed class ForegroundWindowWatcher : IForegroundWindowWatcher
         try
         {
             var info = ReadForeground();
-            if (info is null)
-            {
-                return;
-            }
 
-            Action<ForegroundWindowInfo>? handlers;
+            Action<ForegroundWindowInfo?>? handlers;
             lock (_gate)
             {
                 if (_disposed || _current == info)
@@ -146,14 +143,14 @@ public sealed class ForegroundWindowWatcher : IForegroundWindowWatcher
         }
     }
 
-    private static void InvokeSafely(Action<ForegroundWindowInfo>? handlers, ForegroundWindowInfo info)
+    private static void InvokeSafely(Action<ForegroundWindowInfo?>? handlers, ForegroundWindowInfo? info)
     {
         if (handlers is null)
         {
             return;
         }
 
-        foreach (Action<ForegroundWindowInfo> handler in handlers.GetInvocationList())
+        foreach (Action<ForegroundWindowInfo?> handler in handlers.GetInvocationList())
         {
             try
             {

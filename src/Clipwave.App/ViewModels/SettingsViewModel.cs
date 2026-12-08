@@ -42,12 +42,23 @@ public partial class SettingsViewModel : ObservableObject
         _capture = capture;
 
         FpsOptions = new[] { 30, 60, 120, 144 };
+        CaptureModeOptions = CaptureSourcePresenter.ModeOptions;
+        PreferredSourceOptions = new ObservableCollection<CaptureSourceChoice>();
         SourceOptions = capture.Sources;
         SourceOptions.CollectionChanged += (_, _) =>
         {
             if (SelectedSource is null)
             {
                 SelectedSource = _capture.SelectedSource ?? SourceOptions.FirstOrDefault();
+            }
+
+            RebuildPreferredSourceOptions(SelectedPreferredSource?.Id);
+        };
+        capture.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(CaptureCoordinator.Displays))
+            {
+                RebuildPreferredSourceOptions(SelectedPreferredSource?.Id);
             }
         };
         MicOptions = new ObservableCollection<AudioDeviceInfo> { new("", "Padrão do sistema") };
@@ -68,7 +79,11 @@ public partial class SettingsViewModel : ObservableObject
 
     public IReadOnlyList<int> FpsOptions { get; }
 
+    public IReadOnlyList<CaptureModeOption> CaptureModeOptions { get; }
+
     public ObservableCollection<CaptureSourceInfo> SourceOptions { get; }
+
+    public ObservableCollection<CaptureSourceChoice> PreferredSourceOptions { get; }
 
     public ObservableCollection<AudioDeviceInfo> MicOptions { get; }
 
@@ -94,6 +109,15 @@ public partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private CaptureSourceInfo? _selectedSource;
+
+    [ObservableProperty]
+    private bool _autoDetectForeground;
+
+    [ObservableProperty]
+    private CaptureModeOption? _selectedCaptureMode;
+
+    [ObservableProperty]
+    private CaptureSourceChoice? _selectedPreferredSource;
 
     [ObservableProperty]
     private int _selectedFps;
@@ -179,9 +203,9 @@ public partial class SettingsViewModel : ObservableObject
     partial void OnAutoClipHotkeyChanged(string value) => UpdateHotkeyHint();
 
     [RelayCommand]
-    private void RefreshSources()
+    private async Task RefreshSources()
     {
-        _capture.RefreshSources();
+        await _capture.RefreshSourcesAsync();
         SelectedSource = _capture.SelectedSource ?? SourceOptions.FirstOrDefault();
     }
 
@@ -354,6 +378,14 @@ public partial class SettingsViewModel : ObservableObject
             {
                 sourceId = SelectedSource?.Id ?? _settings.Current.Capture.SourceId ?? "",
                 sourceName = SelectedSource?.Name ?? _settings.Current.Capture.SourceName ?? "",
+                autoDetectForeground = AutoDetectForeground,
+                captureMode = SelectedCaptureMode?.Mode switch
+                {
+                    CaptureMode.Window => "window",
+                    CaptureMode.Display => "display",
+                    _ => "auto"
+                },
+                preferredSourceId = SelectedPreferredSource?.Id ?? "",
                 fps = SelectedFps,
                 bitrateMbps = BitrateMbps,
                 resolution = "native"
@@ -390,6 +422,10 @@ public partial class SettingsViewModel : ObservableObject
         SelectedSource = SourceOptions.FirstOrDefault(s => s.Id == settings.Capture.SourceId)
                           ?? _capture.SelectedSource
                           ?? SourceOptions.FirstOrDefault();
+        AutoDetectForeground = settings.Capture.AutoDetectForeground;
+        SelectedCaptureMode = CaptureModeOptions.FirstOrDefault(
+            option => option.Mode == CaptureModes.Parse(settings.Capture.CaptureMode));
+        RebuildPreferredSourceOptions(settings.Capture.PreferredSourceId);
         SelectedFps = settings.Capture.Fps;
         BitrateMbps = settings.Capture.BitrateMbps;
         BufferSeconds = settings.Replay.BufferSeconds;
@@ -416,6 +452,19 @@ public partial class SettingsViewModel : ObservableObject
         AutoClipHotkey = settings.Hotkeys.ToggleAutoClip;
         UpdateHotkeyHint();
         RefreshStorageUsage();
+    }
+
+    private void RebuildPreferredSourceOptions(string? preferredId)
+    {
+        PreferredSourceOptions.Clear();
+        foreach (var choice in CaptureSourcePresenter.SourceChoices(SourceOptions, _capture.Displays))
+        {
+            PreferredSourceOptions.Add(choice);
+        }
+
+        SelectedPreferredSource = PreferredSourceOptions.FirstOrDefault(
+            choice => string.Equals(choice.Id, preferredId, StringComparison.OrdinalIgnoreCase))
+            ?? PreferredSourceOptions[0];
     }
 
     private void UpdateHotkeyHint()

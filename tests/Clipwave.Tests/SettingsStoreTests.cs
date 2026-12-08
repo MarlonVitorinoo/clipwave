@@ -161,4 +161,25 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Throws<ArgumentException>(() => store.Patch(new { capture = new { captureMode = "monitor" } }));
         Assert.Equal("auto", store.Current.Capture.CaptureMode);
     }
+
+    [Fact]
+    public void Reset_Clears_Foreground_Capture_Fields()
+    {
+        var store = NewStore();
+        store.Patch(new
+        {
+            capture = new
+            {
+                autoDetectForeground = false,
+                captureMode = "display",
+                preferredSourceId = "window:1234"
+            }
+        });
+
+        var reset = store.Reset();
+
+        Assert.True(reset.Capture.AutoDetectForeground);
+        Assert.Equal("auto", reset.Capture.CaptureMode);
+        Assert.Null(reset.Capture.PreferredSourceId);
+    }
 }
