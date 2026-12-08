@@ -6,6 +6,12 @@ const shared = resolve(__dirname, 'src/shared')
 
 export default defineConfig({
   main: {
+    build: {
+      rollupOptions: {
+        // ffmpeg-static resolves its binary relative to its own __dirname; bundling it breaks that path.
+        external: ['ffmpeg-static']
+      }
+    },
     resolve: {
       alias: { '@shared': shared }
     }

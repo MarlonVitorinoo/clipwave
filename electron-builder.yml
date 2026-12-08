@@ -13,6 +13,16 @@ files:
 
 asar: true
 
+# The ffmpeg binary is spawned as a child process, so it must live outside the asar archive.
+asarUnpack:
+  - node_modules/ffmpeg-static/**
+
+extraResources:
+  - from: resources
+    to: .
+    filter:
+      - tray.png
+
 win:
   target:
     - nsis
