@@ -1,0 +1,364 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Clipwave.Core.Capture;
+using Clipwave.Core.Logging;
+using Clipwave.Core.Models;
+using Clipwave.Core.Storage;
+
+namespace Clipwave.App.Services;
+
+/// <summary>
+/// Owns the live capture session: wires buffer state, audio meter, highlight
+/// detection, the event API and global hotkeys, and publishes saved replays
+/// into the clip library. Runs independently of which view is open.
+/// </summary>
+public partial class CaptureCoordinator : ObservableObject, IDisposable
+{
+    private readonly ICaptureService _capture;
+    private readonly CaptureSourceCatalog _catalog;
+    private readonly IAudioMonitor _audio;
+    private readonly IGameEventServer _events;
+    private readonly IHotkeyManager _hotkeys;
+    private readonly HighlightDetector _detector;
+    private readonly IClipStore _clips;
+    private readonly ISettingsStore _settings;
+    private readonly AppState _state;
+    private readonly NotificationService _notifications;
+    private readonly AppLogger _logger;
+    private readonly SemaphoreSlim _saveGate = new(1, 1);
+
+    private bool _initialized;
+    private bool _refreshingSources;
+    private bool _disposed;
+
+    public CaptureCoordinator(
+        ICaptureService capture,
+        CaptureSourceCatalog catalog,
+        IAudioMonitor audio,
+        IGameEventServer events,
+        IHotkeyManager hotkeys,
+        HighlightDetector detector,
+        IClipStore clips,
+        ISettingsStore settings,
+        AppState state,
+        NotificationService notifications,
+        AppLogger logger)
+    {
+        _capture = capture;
+        _catalog = catalog;
+        _audio = audio;
+        _events = events;
+        _hotkeys = hotkeys;
+        _detector = detector;
+        _clips = clips;
+        _settings = settings;
+        _state = state;
+        _notifications = notifications;
+        _logger = logger;
+    }
+
+    [ObservableProperty]
+    private bool _isBufferRunning;
+
+    [ObservableProperty]
+    private double _audioLevel;
+
+    [ObservableProperty]
+    private int _autoClipCount;
+
+    [ObservableProperty]
+    private bool _autoClipEnabled = true;
+
+    [ObservableProperty]
+    private CaptureSourceInfo? _selectedSource;
+
+    [ObservableProperty]
+    private string _captureStatus = "Buffer parado";
+
+    public ObservableCollection<CaptureSourceInfo> Sources { get; } = new();
+
+    public void Initialize()
+    {
+        if (_initialized)
+        {
+            return;
+        }
+
+        _initialized = true;
+        var settings = _settings.Current;
+        AutoClipEnabled = settings.AutoClip.Enabled;
+
+        _capture.BufferStateChanged += OnBufferStateChanged;
+        _capture.CaptureError += OnCaptureError;
+        _audio.LevelSampled += OnAudioSample;
+        _events.GameEventReceived += OnGameEvent;
+        _hotkeys.Pressed += OnHotkeyPressed;
+        _hotkeys.Conflict += conflict => OnUi(() =>
+            _notifications.Notify($"Atalho {conflict.Accelerator} já está em uso por outro app.", ToastKind.Warning));
+        _detector.Detected += OnHighlight;
+
+        RefreshSources();
+        RegisterHotkeys(settings.Hotkeys);
+
+        if (settings.AutoClip.EventApi)
+        {
+            TryStartEventServer();
+        }
+
+        try
+        {
+            _audio.Start();
+        }
+        catch (Exception error)
+        {
+            _logger.Warn($"audio meter unavailable: {error.Message}");
+        }
+
+        if (SelectedSource is not null)
+        {
+            StartBuffer();
+        }
+    }
+
+    public void RefreshSources()
+    {
+        var selectedId = SelectedSource?.Id;
+        var fresh = _catalog.ListSources();
+
+        _refreshingSources = true;
+        try
+        {
+            Sources.Clear();
+            foreach (var source in fresh)
+            {
+                Sources.Add(source);
+            }
+
+            SelectedSource = Sources.FirstOrDefault(s => s.Id == selectedId)
+                             ?? Sources.FirstOrDefault(s => s.Kind == CaptureSourceKind.Screen)
+                             ?? Sources.FirstOrDefault();
+        }
+        finally
+        {
+            _refreshingSources = false;
+        }
+    }
+
+    public void ToggleBuffer()
+    {
+        if (IsBufferRunning)
+        {
+            _capture.Stop();
+            return;
+        }
+
+        StartBuffer();
+    }
+
+    public void StartBuffer()
+    {
+        if (SelectedSource is not { } source)
+        {
+            _notifications.Notify("Nenhuma fonte de captura disponível.", ToastKind.Warning);
+            return;
+        }
+
+        try
+        {
+            _capture.Start(source, _settings.Current);
+        }
+        catch (Exception error)
+        {
+            _logger.Error("could not start capture", error);
+            _state.IsBufferActive = false;
+            _state.IsRecording = false;
+            _notifications.Notify($"Não foi possível iniciar a captura: {error.Message}", ToastKind.Error);
+        }
+    }
+
+    public void ToggleAutoClip()
+    {
+        AutoClipEnabled = !AutoClipEnabled;
+        _notifications.Notify(AutoClipEnabled ? "Auto-clip ativado." : "Auto-clip desativado.", ToastKind.Info);
+    }
+
+    /// <summary>Saves a replay and registers it in the library. Failures become toasts, never crashes.</summary>
+    public async Task SaveClipAsync(ClipTrigger trigger = ClipTrigger.Manual, string? game = null, string? eventType = null)
+    {
+        if (!_capture.IsRunning)
+        {
+            OnUi(() => _notifications.Notify("O buffer não está ativo.", ToastKind.Warning));
+            return;
+        }
+
+        await _saveGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            var window = TimeSpan.FromSeconds(Math.Max(5, _settings.Current.Replay.BufferSeconds));
+            var path = await _capture.SaveReplay(window, trigger, game, eventType).ConfigureAwait(false);
+
+            ClipMeta meta;
+            await using (var content = File.OpenRead(path))
+            {
+                meta = await _clips.AddAsync(new ClipDraft
+                {
+                    Game = game,
+                    Trigger = trigger,
+                    EventType = eventType,
+                    SourceName = SelectedSource?.Name
+                }, content).ConfigureAwait(false);
+            }
+
+            try
+            {
+                File.Delete(path);
+            }
+            catch
+            {
+                // the library copy is already safe; the scratch file is cleaned next start
+            }
+
+            OnUi(() =>
+            {
+                if (trigger != ClipTrigger.Manual)
+                {
+                    AutoClipCount++;
+                }
+
+                _notifications.Notify($"Clipe salvo: {meta.Title}", ToastKind.Success);
+            });
+        }
+        catch (Exception error)
+        {
+            _logger.Error("save replay failed", error);
+            OnUi(() => _notifications.Notify($"Não foi possível salvar o clipe: {error.Message}", ToastKind.Error));
+        }
+        finally
+        {
+            _saveGate.Release();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        try
+        {
+            _capture.Stop();
+        }
+        catch (Exception error)
+        {
+            _logger.Warn($"capture stop on exit failed: {error.Message}");
+        }
+
+        _audio.Dispose();
+        _events.Dispose();
+        _hotkeys.Dispose();
+        _saveGate.Dispose();
+    }
+
+    partial void OnSelectedSourceChanged(CaptureSourceInfo? value)
+    {
+        if (_refreshingSources || !_initialized || !IsBufferRunning || value is null)
+        {
+            return;
+        }
+
+        // Switching the source restarts the rolling file on the new target.
+        _capture.Stop();
+        StartBuffer();
+    }
+
+    private void OnBufferStateChanged(bool running) => OnUi(() =>
+    {
+        IsBufferRunning = running;
+        CaptureStatus = running ? "Buffer ativo" : "Buffer parado";
+        _state.IsBufferActive = running;
+        _state.IsRecording = running;
+    });
+
+    private void OnCaptureError(string message) => OnUi(() =>
+        _notifications.Notify($"Captura: {message}", ToastKind.Error));
+
+    private void OnAudioSample(AudioLevelSample sample)
+    {
+        OnUi(() => AudioLevel = Math.Clamp(sample.Rms * 3, 0, 1));
+        if (AutoClipEnabled && _settings.Current.AutoClip.AudioSpike && _capture.IsRunning)
+        {
+            _detector.AddSample(sample.Rms, sample.Timestamp);
+        }
+    }
+
+    private void OnHighlight(HighlightDetected highlight)
+    {
+        _logger.Info($"highlight: {highlight.Reason}");
+        _ = SaveClipAsync(ClipTrigger.AutoAudio);
+    }
+
+    private void OnGameEvent(GameEvent gameEvent)
+    {
+        if (!AutoClipEnabled || !_settings.Current.AutoClip.EventApi)
+        {
+            return;
+        }
+
+        _ = SaveClipAsync(ClipTrigger.AutoEvent, gameEvent.Game, gameEvent.Type);
+    }
+
+    private void OnHotkeyPressed(HotkeyAction action)
+    {
+        switch (action)
+        {
+            case HotkeyAction.SaveClip:
+                _ = SaveClipAsync();
+                break;
+            case HotkeyAction.ToggleBuffer:
+                OnUi(ToggleBuffer);
+                break;
+            case HotkeyAction.ToggleAutoClip:
+                OnUi(ToggleAutoClip);
+                break;
+        }
+    }
+
+    private void RegisterHotkeys(HotkeySettings hotkeys)
+    {
+        RegisterHotkey(HotkeyAction.SaveClip, hotkeys.SaveClip);
+        RegisterHotkey(HotkeyAction.ToggleBuffer, hotkeys.ToggleBuffer);
+        RegisterHotkey(HotkeyAction.ToggleAutoClip, hotkeys.ToggleAutoClip);
+    }
+
+    private void RegisterHotkey(HotkeyAction action, string accelerator)
+    {
+        try
+        {
+            _hotkeys.Register(action, accelerator);
+        }
+        catch (Exception error)
+        {
+            _logger.Warn($"hotkey {accelerator} could not be registered: {error.Message}");
+        }
+    }
+
+    private void TryStartEventServer()
+    {
+        try
+        {
+            _events.Start();
+        }
+        catch (Exception error)
+        {
+            _logger.Error("event API could not start", error);
+            _notifications.Notify($"API de eventos indisponível na porta {_events.Port}: {error.Message}", ToastKind.Warning);
+        }
+    }
+
+    /// <summary>WPF bindings and view model state must change on the UI thread.</summary>
+    private static void OnUi(Action action) => UiThread.Run(action);
+}

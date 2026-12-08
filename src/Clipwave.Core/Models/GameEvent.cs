@@ -17,7 +17,8 @@ public sealed record CaptureSourceInfo(
     string Id,
     string Name,
     CaptureSourceKind Kind,
-    string? ThumbnailDataUrl = null);
+    string? ThumbnailDataUrl = null,
+    string? ProcessName = null);
 
 public sealed record HotkeyConflict(HotkeyAction Action, string Accelerator);
 

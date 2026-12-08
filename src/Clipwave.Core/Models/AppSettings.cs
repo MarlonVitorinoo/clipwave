@@ -5,7 +5,7 @@ public sealed class CaptureSettings
     public string? SourceId { get; set; }
     public string? SourceName { get; set; }
     public int Fps { get; set; } = 60;
-    public int BitrateMbps { get; set; } = 12;
+    public int BitrateMbps { get; set; } = 20;
     public string Resolution { get; set; } = "1080p";
     public CaptureCodec Codec { get; set; } = CaptureCodec.Auto;
 }
@@ -26,12 +26,12 @@ public sealed class ReplaySettings
 
 public sealed class AutoClipSettings
 {
-    public bool Enabled { get; set; }
+    public bool Enabled { get; set; } = true;
     public bool AudioSpike { get; set; } = true;
     public bool SceneChange { get; set; }
     public bool EventApi { get; set; } = true;
-    public int Sensitivity { get; set; } = 5;
-    public int CooldownSec { get; set; } = 15;
+    public int Sensitivity { get; set; } = 6;
+    public int CooldownSec { get; set; } = 20;
 }
 
 public sealed class StorageSettings

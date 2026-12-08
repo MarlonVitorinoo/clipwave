@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Threading;
 using Clipwave.App.Services;
 using Clipwave.App.ViewModels;
+using Clipwave.Core.Capture;
 using Clipwave.Core.Logging;
 using Clipwave.Core.Storage;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,6 +14,7 @@ public partial class App : Application
 {
     private ServiceProvider? _services;
     private AppLogger? _logger;
+    private TrayService? _tray;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -30,6 +32,18 @@ public partial class App : Application
             var window = _services.GetRequiredService<MainWindow>();
             window.DataContext = _services.GetRequiredService<MainViewModel>();
             window.Show();
+
+            var capture = _services.GetRequiredService<CaptureCoordinator>();
+            _tray = new TrayService(capture, ShowMainWindow, () => Shutdown());
+            try
+            {
+                capture.Initialize();
+            }
+            catch (Exception error)
+            {
+                // Capture is a feature, not a prerequisite: the app must open without it.
+                _logger.Error("capture initialization failed", error);
+            }
         }
         catch (Exception error)
         {
@@ -40,6 +54,25 @@ public partial class App : Application
                 MessageBoxImage.Error);
             Shutdown(1);
         }
+    }
+
+    private void ShowMainWindow()
+    {
+        Dispatcher.Invoke(() =>
+        {
+            if (_services?.GetService<MainWindow>() is not { } window)
+            {
+                return;
+            }
+
+            window.Show();
+            if (window.WindowState == WindowState.Minimized)
+            {
+                window.WindowState = WindowState.Normal;
+            }
+
+            window.Activate();
+        });
     }
 
     private static ServiceProvider BuildServices(AppPaths paths)
@@ -56,11 +89,36 @@ public partial class App : Application
             IndexFile = Path.Combine(paths.Data, "clips.json")
         }));
 
+        // Capture engine (Core): replay buffer, event API, hotkeys, audio meter, ffmpeg.
+        services.AddSingleton<CaptureSourceCatalog>();
+        services.AddSingleton<IFfmpegTool>(_ => new FfmpegTool());
+        services.AddSingleton<ICaptureService>(sp => new CaptureService(
+            sp.GetRequiredService<IFfmpegTool>(),
+            paths.Buffer,
+            sp.GetRequiredService<AppLogger>()));
+        services.AddSingleton<IAudioMonitor, AudioMonitor>();
+        services.AddSingleton<IGameEventServer>(sp =>
+        {
+            var settings = sp.GetRequiredService<ISettingsStore>().Current;
+            return new GameEventServer(settings.Privacy.EventApiPort, settings.Privacy.EventApiToken, sp.GetRequiredService<AppLogger>());
+        });
+        services.AddSingleton<IHotkeyManager, HotkeyManager>();
+        services.AddSingleton(sp =>
+        {
+            var settings = sp.GetRequiredService<ISettingsStore>().Current;
+            return new HighlightDetector(new HighlightOptions
+            {
+                Sensitivity = settings.AutoClip.Sensitivity,
+                Cooldown = TimeSpan.FromSeconds(settings.AutoClip.CooldownSec)
+            });
+        });
+
         // Pure DI: the shell is a desktop app, not a hosted service - no Microsoft.Extensions.Hosting needed.
         services.AddSingleton<AppState>();
         services.AddSingleton<NavigationService>();
         services.AddSingleton<DialogService>();
         services.AddSingleton<NotificationService>();
+        services.AddSingleton<CaptureCoordinator>();
 
         services.AddSingleton<HomeViewModel>();
         services.AddSingleton<LibraryViewModel>();
@@ -86,6 +144,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _logger?.Info("Clipwave exiting");
+        _tray?.Dispose();
         DispatcherUnhandledException -= OnDispatcherUnhandledException;
         _services?.Dispose();
         base.OnExit(e);

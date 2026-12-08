@@ -48,10 +48,24 @@
                                    MaxWidth="520"
                                    HorizontalAlignment="Left" />
                         <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
-                            <Button Style="{StaticResource RecordButton}" Command="{Binding ToggleRecordCommand}" AutomationProperties.Name="Alternar gravação">
+                            <Button Style="{StaticResource RecordButton}" Command="{Binding ToggleBufferCommand}" AutomationProperties.Name="Alternar buffer">
                                 <StackPanel Orientation="Horizontal">
                                     <Ellipse Width="9" Height="9" Fill="#FFFFFF" Margin="0,0,8,0" VerticalAlignment="Center" />
                                     <TextBlock Text="{Binding RecordLabel}" FontWeight="Bold" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource GhostButton}"
+                                    Command="{Binding SaveClipCommand}"
+                                    Margin="10,0,0,0"
+                                    AutomationProperties.Name="Salvar clipe">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconCheck}"
+                                          Fill="{StaticResource MutedBrush}"
+                                          Width="13"
+                                          Height="13"
+                                          Stretch="Uniform"
+                                          VerticalAlignment="Center" />
+                                    <TextBlock Text="Salvar clipe" Margin="8,0,0,0" />
                                 </StackPanel>
                             </Button>
                             <Border Background="{StaticResource SurfaceBrush}"
@@ -87,6 +101,45 @@
                         <Rectangle Width="4" Height="52" RadiusX="2" RadiusY="2" Fill="{StaticResource WaveformGradient}" Opacity="0.6" Margin="3,0" />
                         <Rectangle Width="4" Height="30" RadiusX="2" RadiusY="2" Fill="{StaticResource WaveformGradient}" Opacity="0.42" Margin="3,0" />
                         <Rectangle Width="4" Height="16" RadiusX="2" RadiusY="2" Fill="{StaticResource WaveformGradient}" Opacity="0.3" Margin="3,0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource CardStyle}" Margin="0,16,0,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="FONTE DE CAPTURA" Style="{StaticResource OverlineText}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <ComboBox Style="{StaticResource ComboBoxStyle}"
+                                      ItemsSource="{Binding Capture.Sources}"
+                                      SelectedItem="{Binding Capture.SelectedSource}"
+                                      DisplayMemberPath="Name"
+                                      MinWidth="320"
+                                      AutomationProperties.Name="Fonte de captura" />
+                            <Button Style="{StaticResource LinkButton}"
+                                    Content="Atualizar"
+                                    Command="{Binding RefreshSourcesCommand}"
+                                    Margin="12,0,0,0" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource CaptionText}"
+                                   Margin="0,8,0,0"
+                                   Text="{Binding Capture.CaptureStatus}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Width="190" Margin="24,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="NÍVEL DE ÁUDIO" Style="{StaticResource OverlineText}" />
+                        <ProgressBar Style="{StaticResource LevelBarStyle}"
+                                     Value="{Binding Capture.AudioLevel}"
+                                     Maximum="1"
+                                     Margin="0,8,0,0" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Margin="24,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="AUTO-CLIPS" Style="{StaticResource OverlineText}" />
+                        <TextBlock Text="{Binding Capture.AutoClipCount}" Style="{StaticResource H2Text}" Margin="0,4,0,0" />
                     </StackPanel>
                 </Grid>
             </Border>

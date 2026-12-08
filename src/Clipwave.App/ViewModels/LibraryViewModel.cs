@@ -19,7 +19,7 @@ public partial class LibraryViewModel : ObservableObject
         _clips = clips;
         _dialogs = dialogs;
         _notifications = notifications;
-        _clips.Changed += Reload;
+        _clips.Changed += () => UiThread.Run(Reload);
         Reload();
     }
 

@@ -4,7 +4,7 @@
 
 Clipwave é um app desktop **nativo Windows** (C#/.NET + WPF) para **capturar, auto-clipar, organizar e editar clipes de gameplay** em um só lugar. A inspiração é a categoria de apps como o Medal.tv, mas todo o código é original.
 
-A fundação nativa está de pé: shell WPF com tema próprio, navegação MVVM, biblioteca, configurações e armazenamento local-first. Captura e replay buffer vêm nas próximas etapas.
+A fundação nativa está de pé: shell WPF com tema próprio, navegação MVVM, biblioteca, configurações e armazenamento local-first. A captura também: replay buffer em disco, auto-clip por áudio e por eventos de jogo, atalhos globais e bandeja do sistema.
 
 ## Por que Clipwave
 
@@ -14,11 +14,11 @@ A fundação nativa está de pé: shell WPF com tema próprio, navegação MVVM,
 - **Replay buffer**: grava em loop e salva só os últimos segundos quando algo acontece.
 - **Open-source**: MIT, feito para a comunidade de jogos.
 
-## Features planejadas
+## Features
 
-- [ ] Captura de tela e áudio com seleção de fonte (Windows Graphics Capture + Media Foundation)
-- [ ] Replay buffer com atalho global
-- [ ] Auto-clip por eventos de jogo (API local na porta 47100)
+- [x] Captura de tela e áudio com seleção de fonte (Windows Graphics Capture + Media Foundation)
+- [x] Replay buffer com atalho global
+- [x] Auto-clip por eventos de jogo (API local na porta 47100) e por pico de áudio
 - [x] Biblioteca de clipes com índice, filtros e busca
 - [ ] Editor leve: trim, crop, velocidade e export
 - [ ] Compartilhamento local (abrir pasta, copiar link do arquivo)
@@ -32,8 +32,9 @@ Detalhes de prioridade em [docs/ROADMAP.md](docs/ROADMAP.md).
 | Runtime | .NET 8 (LTS), C# 12 |
 | UI | WPF + XAML, MVVM com CommunityToolkit.Mvvm |
 | Composição | Microsoft.Extensions.DependencyInjection |
-| Captura (planejada) | ScreenRecorderLib (Windows Graphics Capture) + Media Foundation |
-| Áudio (planejado) | NAudio (WASAPI) |
+| Captura | ScreenRecorderLib (Windows Graphics Capture) + Media Foundation |
+| Áudio | NAudio (WASAPI) |
+| Mídia | ffmpeg estático em `tools/ffmpeg` (baixado por script) |
 | Persistência | System.Text.Json (settings + índice de clipes) |
 | Testes | xUnit |
 | Empacotamento | MSIX/WiX (a definir) |
@@ -43,9 +44,10 @@ Detalhes de prioridade em [docs/ROADMAP.md](docs/ROADMAP.md).
 Requisito: .NET 8 SDK no Windows.
 
 ```powershell
-./scripts/dev.ps1     # roda o app
-./scripts/build.ps1   # dotnet build Clipwave.sln -c Debug
-./scripts/test.ps1    # dotnet test
+./scripts/fetch-ffmpeg.ps1  # baixa o ffmpeg estático para tools/ffmpeg (necessário para o replay buffer)
+./scripts/dev.ps1           # roda o app
+./scripts/build.ps1         # dotnet build Clipwave.sln -c Debug
+./scripts/test.ps1          # dotnet test
 
 # ou direto:
 dotnet build Clipwave.sln -c Debug
@@ -53,16 +55,17 @@ dotnet run --project src/Clipwave.App
 dotnet test
 ```
 
-Os scripts em `scripts/` configuram caches e TEMP fora do disco do sistema (`scripts/env.ps1`).
+Os scripts em `scripts/` configuram caches e TEMP fora do disco do sistema (`scripts/env.ps1`). O `ffmpeg` pode vir de `tools/ffmpeg/ffmpeg.exe` ou da variável `CLIPWAVE_FFMPEG` apontando para um executável.
 
 ## Estrutura
 
 ```text
 src/Clipwave.App     shell WPF: janela, views, viewmodels, controles, tema, serviços
-src/Clipwave.Core    domínio puro: modelos, settings, índice de clipes, paths, logging
+src/Clipwave.Core    domínio + captura: modelos, settings, índice de clipes, paths, replay buffer, ffmpeg, logging
 tests/Clipwave.Tests testes xUnit do Core
 docs                 arquitetura, design e roadmap
-scripts              env/build/dev/test (PowerShell)
+scripts              env/build/dev/test/fetch-ffmpeg (PowerShell)
+tools/ffmpeg         binários do ffmpeg baixados (gitignored)
 ```
 
 ## Privacidade
@@ -71,7 +74,7 @@ Clipwave é local-first: clipes, thumbnails, logs e configurações ficam em `D:
 
 ## English summary
 
-Clipwave is an open-source **native Windows** desktop app for capturing, auto-clipping, organizing and editing gameplay clips. It is local-first, built with C#/.NET 8 and WPF (XAML, no webview), MVVM via CommunityToolkit.Mvvm, and JSON persistence. Capture will use Windows Graphics Capture and Media Foundation. This stage ships the native foundation: themed shell, navigation, library, settings and storage.
+Clipwave is an open-source **native Windows** desktop app for capturing, auto-clipping, organizing and editing gameplay clips. It is local-first, built with C#/.NET 8 and WPF (XAML, no webview), MVVM via CommunityToolkit.Mvvm, and JSON persistence. Capture uses Windows Graphics Capture and Media Foundation, with a disk-backed replay buffer, audio/event auto-clip, global hotkeys and a tray icon; ffmpeg (fetched into `tools/ffmpeg`) cuts the saved replays.
 
 ## Licença
 

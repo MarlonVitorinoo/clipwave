@@ -6,6 +6,14 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Clipwave.Core</RootNamespace>
     <AssemblyName>Clipwave.Core</AssemblyName>
+    <!-- ScreenRecorderLib ships arch-specific native interop (x64 on desktop). -->
+    <Platform>x64</Platform>
+    <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="ScreenRecorderLib" Version="7.0.1" />
+  </ItemGroup>
 
 </Project>

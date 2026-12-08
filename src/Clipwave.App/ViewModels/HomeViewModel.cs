@@ -11,32 +11,37 @@ public partial class HomeViewModel : ObservableObject
 {
     private readonly IClipStore _clips;
     private readonly DialogService _dialogs;
-    private readonly NotificationService _notifications;
     private readonly NavigationService _navigation;
     private readonly AppState _state;
 
     public HomeViewModel(
         IClipStore clips,
         DialogService dialogs,
-        NotificationService notifications,
         NavigationService navigation,
         AppState state,
-        LibraryViewModel library)
+        LibraryViewModel library,
+        CaptureCoordinator capture)
     {
         _clips = clips;
         _dialogs = dialogs;
-        _notifications = notifications;
         _navigation = navigation;
         _state = state;
+        Capture = capture;
         Library = library;
 
-        _clips.Changed += Reload;
+        _clips.Changed += () => UiThread.Run(Reload);
         _state.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName is nameof(AppState.IsRecording) or nameof(AppState.BufferSeconds))
             {
                 OnPropertyChanged(nameof(IsRecording));
                 OnPropertyChanged(nameof(BufferSeconds));
+            }
+        };
+        capture.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is nameof(CaptureCoordinator.IsBufferRunning))
+            {
                 OnPropertyChanged(nameof(RecordLabel));
             }
         };
@@ -45,6 +50,8 @@ public partial class HomeViewModel : ObservableObject
     }
 
     public LibraryViewModel Library { get; }
+
+    public CaptureCoordinator Capture { get; }
 
     public ObservableCollection<ClipMeta> RecentClips { get; } = new();
 
@@ -64,18 +71,16 @@ public partial class HomeViewModel : ObservableObject
 
     public int BufferSeconds => _state.BufferSeconds;
 
-    public string RecordLabel => IsRecording ? "Parar gravação" : "Iniciar gravação";
+    public string RecordLabel => Capture.IsBufferRunning ? "Parar buffer" : "Iniciar buffer";
 
     [RelayCommand]
-    private void ToggleRecord()
-    {
-        _state.IsRecording = !_state.IsRecording;
-        _notifications.Notify(
-            _state.IsRecording
-                ? "Gravação em modo demonstração - a captura nativa entra na próxima etapa."
-                : "Gravação encerrada.",
-            _state.IsRecording ? ToastKind.Warning : ToastKind.Info);
-    }
+    private void ToggleBuffer() => Capture.ToggleBuffer();
+
+    [RelayCommand]
+    private async Task SaveClip() => await Capture.SaveClipAsync(ClipTrigger.Manual);
+
+    [RelayCommand]
+    private void RefreshSources() => Capture.RefreshSources();
 
     [RelayCommand]
     private void OpenLibrary() => _navigation.Navigate(Library);
