@@ -40,6 +40,15 @@
     <Geometry x:Key="IconDownload">M11,3 H13 V13.2 L17,9.2 L18.5,10.7 L12,17.2 L5.5,10.7 L7,9.2 L11,13.2 Z M4,18 H20 V20.5 H4 Z</Geometry>
     <Geometry x:Key="IconExternal">M13,3 H21 V11 H19 V6.4 L10.4,15 L9,13.6 L17.6,5 H13 Z M4,5 H10 V7 H6 V18 H17 V14 H19 V20 H4 Z</Geometry>
     <Geometry x:Key="IconScissors">M6,4 A2.2,2.2 0 1 0 6,8.4 A2.2,2.2 0 1 0 6,4 M6,15.6 A2.2,2.2 0 1 0 6,20 A2.2,2.2 0 1 0 6,15.6 M8,7.5 L20,18 L18.5,19.5 L7,9 Z M8,16.5 L20,6 L18.5,4.5 L7,15 Z</Geometry>
+    <Geometry x:Key="IconUndo">M7,7 H14 A5,5 0 0 1 14,17 H8 V15 H14 A3,3 0 0 0 14,9 H7 V13 L2.5,8 L7,3 Z</Geometry>
+    <Geometry x:Key="IconRedo">M17,7 H10 A5,5 0 0 0 10,17 H16 V15 H10 A3,3 0 0 1 10,9 H17 V13 L21.5,8 L17,3 Z</Geometry>
+    <Geometry x:Key="IconArrowUp">M12,4 L20,14 H14 V20 H10 V14 H4 Z</Geometry>
+    <Geometry x:Key="IconArrowDown">M12,20 L4,10 H10 V4 H14 V10 H20 Z</Geometry>
+    <Geometry x:Key="IconFilm">M3,5 H21 V19 H3 Z M5,7 V17 H19 V7 Z M6.5,8.5 H8 V10 H6.5 Z M6.5,13.5 H8 V15 H6.5 Z M16,8.5 H17.5 V10 H16 Z M16,13.5 H17.5 V15 H16 Z</Geometry>
+    <Geometry x:Key="IconMusic">M9,4 L20,2 V15.5 A2.8,2.8 0 1 1 17.2,12.7 V6 L11.8,7.2 V18.8 A2.8,2.8 0 1 1 9,16 Z</Geometry>
+    <Geometry x:Key="IconText">M4,4 H20 V7 H13.9 V20 H10.1 V7 H4 Z</Geometry>
+    <Geometry x:Key="IconLock">M7,10 V7 A5,5 0 0 1 17,7 V10 H19 V21 H5 V10 Z M9,10 H15 V7 A3,3 0 0 0 9,7 Z</Geometry>
+    <Geometry x:Key="IconFit">M3,3 H10 V5 H5 V10 H3 Z M14,3 H21 V10 H19 V5 H14 Z M3,14 H5 V19 H10 V21 H3 Z M19,14 H21 V21 H14 V19 H19 Z</Geometry>
 
     <!-- Status / meta -->
     <Geometry x:Key="IconCheck">M4.5,12.5 L9.5,17.5 L19.5,6.5 L18,5 L9.5,14.5 L6,11 Z</Geometry>

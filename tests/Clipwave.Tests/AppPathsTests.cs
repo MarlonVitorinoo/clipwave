@@ -31,7 +31,7 @@ public sealed class AppPathsTests : IDisposable
         var paths = AppPaths.Create(root);
 
         Assert.Equal(Path.GetFullPath(root), paths.Data);
-        foreach (var dir in new[] { paths.Data, paths.Clips, paths.Thumbnails, paths.Logs, paths.Buffer, paths.Settings })
+        foreach (var dir in new[] { paths.Data, paths.Clips, paths.Thumbnails, paths.Logs, paths.Buffer, paths.Settings, paths.Projects, paths.Media })
         {
             Assert.True(Directory.Exists(dir), $"{dir} should exist");
         }

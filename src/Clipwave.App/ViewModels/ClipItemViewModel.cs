@@ -83,7 +83,7 @@ public sealed class ClipItemViewModel
         return $"{local.Day:00} {Months[local.Month - 1]} {local.Year}";
     }
 
-    private static ImageSource? LoadImage(string path)
+    public static ImageSource? LoadImage(string path, int decodeWidth = 480)
     {
         try
         {
@@ -91,7 +91,7 @@ public sealed class ClipItemViewModel
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
             bitmap.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
-            bitmap.DecodePixelWidth = 480;
+            bitmap.DecodePixelWidth = decodeWidth;
             bitmap.UriSource = new Uri(path);
             bitmap.EndInit();
             bitmap.Freeze();
