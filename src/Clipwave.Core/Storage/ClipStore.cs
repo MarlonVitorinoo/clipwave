@@ -24,12 +24,23 @@ public sealed class ClipStoreOptions
 
 /// <summary>
 /// JSON-indexed clip library. The index is the source of truth for metadata; media
-/// files are only ever removed by an explicit delete.
+/// files are only ever removed by an explicit delete. Files live under
+/// <c>clips/&lt;game folder&gt;/&lt;file&gt;</c>; <see cref="ClipMeta.FileName"/> is the
+/// path relative to the clips directory and is validated against traversal on every
+/// read, write and delete.
 /// </summary>
 public sealed class ClipStore : IClipStore
 {
     public const int MaxClipPageSize = 200;
     private const int DefaultPageSize = 50;
+    private const int MaxGameFolderLength = 60;
+
+    private static readonly HashSet<string> ReservedFolderNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CON", "PRN", "AUX", "NUL",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+    };
 
     private readonly ClipStoreOptions _options;
     private readonly object _gate = new();
@@ -50,6 +61,7 @@ public sealed class ClipStore : IClipStore
 
         _now = options.Now ?? (() => DateTimeOffset.Now);
         _index = LoadIndex();
+        MigrateLooseClips();
     }
 
     public event Action? Changed;
@@ -59,24 +71,28 @@ public sealed class ClipStore : IClipStore
     public async Task<ClipMeta> AddAsync(ClipDraft draft, Stream content, CancellationToken cancellationToken = default)
     {
         var createdAt = _now();
-        var game = string.IsNullOrWhiteSpace(draft.Game) ? null : draft.Game.Trim();
+        var game = NormalizeGame(draft.Game);
+        // The file stem keeps the pre-folder behaviour: an unnamed clip is still "clip_...".
+        var fileBase = string.IsNullOrWhiteSpace(draft.Game) ? "clip" : draft.Game.Trim();
         var trigger = draft.Trigger ?? ClipTrigger.Manual;
         var ext = SanitizeExt(draft.Ext);
 
-        string fileName;
+        string relativePath;
         lock (_gate)
         {
-            fileName = UniqueFileName(game ?? "clip", createdAt, trigger, ext);
+            var folder = ResolveGameFolder(game);
+            relativePath = UniqueFileName(folder, fileBase, createdAt, trigger, ext);
             // Reserve the name: the file only appears on disk when the copy finishes, so a
             // concurrent add could otherwise pick the same name and share the .part file.
-            _pendingNames.Add(fileName);
+            _pendingNames.Add(relativePath);
         }
 
-        var filePath = Path.Combine(_options.ClipsDir, fileName);
+        var filePath = ResolvePath(relativePath);
         var partPath = filePath + ".part";
         long size;
         try
         {
+            Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
             await using (var part = new FileStream(partPath, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024, useAsync: true))
             {
                 await content.CopyToAsync(part, cancellationToken).ConfigureAwait(false);
@@ -88,21 +104,24 @@ public sealed class ClipStore : IClipStore
         catch
         {
             TryDelete(partPath);
+            RemoveEmptyFolder(Path.GetDirectoryName(filePath));
             throw;
         }
         finally
         {
             lock (_gate)
             {
-                _pendingNames.Remove(fileName);
+                _pendingNames.Remove(relativePath);
             }
         }
 
         var meta = new ClipMeta
         {
             Id = NewId(),
-            FileName = fileName,
-            Title = string.IsNullOrWhiteSpace(draft.Title) ? (game is null ? "Clip" : $"{game} clip") : draft.Title.Trim(),
+            FileName = relativePath,
+            Title = string.IsNullOrWhiteSpace(draft.Title)
+                ? (string.IsNullOrWhiteSpace(draft.Game) ? "Clip" : $"{game} clip")
+                : draft.Title.Trim(),
             Game = game,
             Trigger = trigger,
             EventType = draft.EventType,
@@ -110,7 +129,13 @@ public sealed class ClipStore : IClipStore
             DurationSec = draft.DurationSec,
             SizeBytes = size,
             SourceName = draft.SourceName,
-            AudioTracks = draft.AudioTracks
+            AudioTracks = draft.AudioTracks,
+            Fps = draft.Fps,
+            Width = draft.Width,
+            Height = draft.Height,
+            VideoCodec = draft.VideoCodec,
+            AudioCodec = draft.AudioCodec,
+            BitrateKbps = draft.BitrateKbps
         };
 
         lock (_gate)
@@ -124,6 +149,7 @@ public sealed class ClipStore : IClipStore
             {
                 _index.Remove(meta);
                 TryDelete(filePath);
+                RemoveEmptyFolder(Path.GetDirectoryName(filePath));
                 throw;
             }
         }
@@ -203,7 +229,7 @@ public sealed class ClipStore : IClipStore
     public string? GetFilePath(string id)
     {
         var clip = Get(id);
-        return clip is null ? null : Path.Combine(_options.ClipsDir, clip.FileName);
+        return clip is null ? null : TryResolvePath(clip.FileName);
     }
 
     public IReadOnlyList<string> ListGames()
@@ -233,7 +259,9 @@ public sealed class ClipStore : IClipStore
 
             if (patch.Game is not null)
             {
-                clip.Game = patch.Game;
+                var game = NormalizeGame(patch.Game);
+                MoveToGameFolder(clip, game);
+                clip.Game = game;
             }
 
             if (patch.Favorite is not null)
@@ -266,6 +294,36 @@ public sealed class ClipStore : IClipStore
                 clip.ThumbnailFile = patch.ThumbnailFile;
             }
 
+            if (patch.Fps is not null)
+            {
+                clip.Fps = patch.Fps;
+            }
+
+            if (patch.Width is not null)
+            {
+                clip.Width = patch.Width;
+            }
+
+            if (patch.Height is not null)
+            {
+                clip.Height = patch.Height;
+            }
+
+            if (patch.VideoCodec is not null)
+            {
+                clip.VideoCodec = patch.VideoCodec;
+            }
+
+            if (patch.AudioCodec is not null)
+            {
+                clip.AudioCodec = patch.AudioCodec;
+            }
+
+            if (patch.BitrateKbps is not null)
+            {
+                clip.BitrateKbps = patch.BitrateKbps;
+            }
+
             Persist();
         }
 
@@ -281,11 +339,12 @@ public sealed class ClipStore : IClipStore
             clip = _index.FirstOrDefault(c => c.Id == id) ?? throw new InvalidOperationException($"clip not found: {id}");
         }
 
-        var filePath = Path.Combine(_options.ClipsDir, clip.FileName);
+        var filePath = ResolvePath(clip.FileName);
         var partPath = filePath + ".part";
         long size;
         try
         {
+            Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
             await using (var part = new FileStream(partPath, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024, useAsync: true))
             {
                 await content.CopyToAsync(part, cancellationToken).ConfigureAwait(false);
@@ -331,7 +390,14 @@ public sealed class ClipStore : IClipStore
             Persist();
         }
 
-        TryDelete(Path.Combine(_options.ClipsDir, clip.FileName));
+        var filePath = TryResolvePath(clip.FileName);
+        if (filePath is not null)
+        {
+            TryDelete(filePath);
+            // Only the clip's own folder: the clips root is never removed.
+            RemoveEmptyFolder(Path.GetDirectoryName(filePath));
+        }
+
         if (!string.IsNullOrEmpty(clip.ThumbnailFile))
         {
             TryDelete(Path.Combine(_options.ThumbnailsDir, clip.ThumbnailFile));
@@ -365,6 +431,43 @@ public sealed class ClipStore : IClipStore
         return slug.Length == 0 ? "clip" : slug;
     }
 
+    /// <summary>
+    /// Human-readable, filesystem-safe folder for a game: keeps accents and case,
+    /// replaces invalid characters, collapses spaces, trims trailing dots/spaces,
+    /// caps at 60 chars, suffixes reserved device names and falls back to "Sem jogo".
+    /// Sanitized-name collisions intentionally share one folder.
+    /// </summary>
+    public static string GameFolderName(string? game)
+    {
+        var name = (game ?? "").Normalize(NormalizationForm.FormC);
+        var invalid = Path.GetInvalidFileNameChars();
+        var builder = new StringBuilder(name.Length);
+        foreach (var ch in name)
+        {
+            builder.Append(char.IsControl(ch) || invalid.Contains(ch) ? '-' : ch);
+        }
+
+        name = Regex.Replace(builder.ToString(), @"\s+", " ").Trim().TrimEnd('.', ' ');
+        if (name.Length > MaxGameFolderLength)
+        {
+            name = name[..MaxGameFolderLength].TrimEnd('.', ' ');
+        }
+
+        if (name.Length == 0)
+        {
+            return ClipMeta.UnnamedGame;
+        }
+
+        var dot = name.IndexOf('.');
+        var stem = dot < 0 ? name : name[..dot];
+        if (ReservedFolderNames.Contains(stem))
+        {
+            name = dot < 0 ? name + "_" : stem + "_" + name[dot..];
+        }
+
+        return name;
+    }
+
     public static string TriggerSlug(ClipTrigger trigger) => trigger switch
     {
         ClipTrigger.AutoAudio => "auto-audio",
@@ -389,6 +492,9 @@ public sealed class ClipStore : IClipStore
     private static string NewId() =>
         Convert.ToBase64String(RandomNumberGenerator.GetBytes(9)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
+    private static string NormalizeGame(string? game) =>
+        string.IsNullOrWhiteSpace(game) ? ClipMeta.UnnamedGame : game.Trim();
+
     private static string SanitizeExt(string? ext)
     {
         var clean = new string((ext ?? "").ToLowerInvariant().Where(char.IsAsciiLetterOrDigit).ToArray());
@@ -407,19 +513,293 @@ public sealed class ClipStore : IClipStore
         }
     }
 
-    private string UniqueFileName(string baseName, DateTimeOffset date, ClipTrigger trigger, string ext)
+    /// <summary>Folder part of a relative clip path, or null for a legacy loose file.</summary>
+    private static string? FolderOf(string relative)
     {
-        var stem = $"{Slugify(baseName)}_{date.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture)}_{TriggerSlug(trigger)}";
-        var fileName = $"{stem}.{ext}";
-        var suffix = 2;
-        while (_pendingNames.Contains(fileName) ||
-               _index.Any(clip => string.Equals(clip.FileName, fileName, StringComparison.OrdinalIgnoreCase)) ||
-               File.Exists(Path.Combine(_options.ClipsDir, fileName)))
+        var separator = relative.IndexOfAny(new[] { '\\', '/' });
+        return separator <= 0 ? null : relative[..separator];
+    }
+
+    private static bool IsSafeRelativePath(string? relative)
+    {
+        if (string.IsNullOrWhiteSpace(relative) || Path.IsPathRooted(relative))
         {
-            fileName = $"{stem}-{suffix++}.{ext}";
+            return false;
         }
 
-        return fileName;
+        var segments = relative.Split(new[] { '\\', '/' }, StringSplitOptions.None);
+        if (segments.Length is < 1 or > 2)
+        {
+            return false;
+        }
+
+        foreach (var segment in segments)
+        {
+            if (segment.Length == 0 || segment is "." or "..")
+            {
+                return false;
+            }
+
+            if (segment.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            {
+                return false;
+            }
+
+            // Windows silently strips trailing dots/spaces, which can alias another entry.
+            if (!string.Equals(segment, segment.TrimEnd('.', ' '), StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private string ResolvePath(string relative)
+    {
+        if (!IsSafeRelativePath(relative))
+        {
+            throw new InvalidOperationException($"unsafe clip path: {relative}");
+        }
+
+        var root = Path.GetFullPath(_options.ClipsDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var full = Path.GetFullPath(Path.Combine(root, relative));
+        if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"clip path escapes the clips directory: {relative}");
+        }
+
+        return full;
+    }
+
+    private string? TryResolvePath(string relative)
+    {
+        try
+        {
+            return ResolvePath(relative);
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    private string ResolveGameFolder(string game)
+    {
+        var desired = GameFolderName(game);
+        foreach (var existing in KnownFolders())
+        {
+            if (string.Equals(existing, desired, StringComparison.OrdinalIgnoreCase))
+            {
+                return existing;
+            }
+        }
+
+        return desired;
+    }
+
+    private IEnumerable<string> KnownFolders()
+    {
+        foreach (var clip in _index)
+        {
+            if (FolderOf(clip.FileName) is { } folder)
+            {
+                yield return folder;
+            }
+        }
+
+        if (Directory.Exists(_options.ClipsDir))
+        {
+            foreach (var dir in Directory.EnumerateDirectories(_options.ClipsDir))
+            {
+                yield return Path.GetFileName(dir);
+            }
+        }
+    }
+
+    private string UniqueFileName(string folder, string baseName, DateTimeOffset date, ClipTrigger trigger, string ext)
+    {
+        var stem = $"{Slugify(baseName)}_{date.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture)}_{TriggerSlug(trigger)}";
+        var name = $"{stem}.{ext}";
+        var candidate = Path.Combine(folder, name);
+        var suffix = 2;
+        while (_pendingNames.Contains(candidate) ||
+               _index.Any(clip => string.Equals(clip.FileName, candidate, StringComparison.OrdinalIgnoreCase)) ||
+               File.Exists(Path.Combine(_options.ClipsDir, candidate)))
+        {
+            name = $"{stem}-{suffix++}.{ext}";
+            candidate = Path.Combine(folder, name);
+        }
+
+        return candidate;
+    }
+
+    private void MoveToGameFolder(ClipMeta clip, string game)
+    {
+        var currentFolder = FolderOf(clip.FileName);
+        var folder = ResolveGameFolder(game);
+        if (string.Equals(folder, currentFolder, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var source = ResolvePath(clip.FileName);
+        if (!File.Exists(source))
+        {
+            // Nothing on disk to move: keep the index pointing at the real file.
+            return;
+        }
+
+        var targetRelative = UniqueMoveTarget(clip, folder, Path.GetFileName(clip.FileName));
+        var target = ResolvePath(targetRelative);
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        File.Move(source, target);
+        clip.FileName = targetRelative;
+        RemoveEmptyFolder(currentFolder is null ? null : Path.Combine(_options.ClipsDir, currentFolder));
+    }
+
+    private string UniqueMoveTarget(ClipMeta clip, string folder, string fileName)
+    {
+        var stem = Path.GetFileNameWithoutExtension(fileName);
+        var ext = Path.GetExtension(fileName);
+        var candidate = Path.Combine(folder, fileName);
+        var suffix = 2;
+        while (File.Exists(Path.Combine(_options.ClipsDir, candidate)) ||
+               _index.Any(other => !ReferenceEquals(other, clip) &&
+                                   string.Equals(other.FileName, candidate, StringComparison.OrdinalIgnoreCase)))
+        {
+            candidate = Path.Combine(folder, $"{stem}-{suffix++}{ext}");
+        }
+
+        return candidate;
+    }
+
+    /// <summary>Removes a clip folder when empty; never the clips root itself.</summary>
+    private void RemoveEmptyFolder(string? folderPath)
+    {
+        try
+        {
+            if (folderPath is null)
+            {
+                return;
+            }
+
+            var root = Path.GetFullPath(_options.ClipsDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var full = Path.GetFullPath(folderPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (string.Equals(full, root, StringComparison.OrdinalIgnoreCase) ||
+                !full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            if (Directory.Exists(full) && !Directory.EnumerateFileSystemEntries(full).Any())
+            {
+                Directory.Delete(full);
+            }
+        }
+        catch
+        {
+            // a locked folder is retried on a later delete
+        }
+    }
+
+    /// <summary>
+    /// Boot migration: loose files in the clips root move into their game folder,
+    /// the index is updated, missing files are left alone and a failure rolls the
+    /// moves back instead of losing a clip. Idempotent.
+    /// </summary>
+    private void MigrateLooseClips()
+    {
+        lock (_gate)
+        {
+            var changes = new List<(ClipMeta Clip, string OldFileName, string? OldGame, string? From, string? To)>();
+            try
+            {
+                foreach (var clip in _index)
+                {
+                    var oldFileName = clip.FileName;
+                    var oldGame = clip.Game;
+                    var game = NormalizeGame(clip.Game);
+                    var newFileName = clip.FileName;
+                    string? from = null;
+                    string? to = null;
+
+                    if (FolderOf(clip.FileName) is null)
+                    {
+                        from = ResolvePath(clip.FileName);
+                        if (!File.Exists(from))
+                        {
+                            // Missing file: never fabricate a path, never break the boot.
+                            continue;
+                        }
+
+                        var folder = ResolveGameFolder(game);
+                        var targetRelative = UniqueMigrationTarget(folder, Path.GetFileName(clip.FileName));
+                        to = ResolvePath(targetRelative);
+                        Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                        File.Move(from, to);
+                        newFileName = targetRelative;
+                    }
+                    else if (string.IsNullOrWhiteSpace(clip.Game))
+                    {
+                        // No metadata but a folder: the folder is the best game name we have.
+                        game = FolderOf(clip.FileName)!;
+                    }
+
+                    if (newFileName == clip.FileName && string.Equals(game, oldGame, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    clip.FileName = newFileName;
+                    clip.Game = game;
+                    changes.Add((clip, oldFileName, oldGame, from, to));
+                }
+
+                if (changes.Count > 0)
+                {
+                    Persist();
+                }
+            }
+            catch
+            {
+                // Persist failed or a move failed: undo every unrecorded change so index and disk agree.
+                foreach (var change in Enumerable.Reverse(changes))
+                {
+                    change.Clip.FileName = change.OldFileName;
+                    change.Clip.Game = change.OldGame;
+                    if (change.From is not null && change.To is not null)
+                    {
+                        try
+                        {
+                            if (File.Exists(change.To))
+                            {
+                                File.Move(change.To, change.From);
+                            }
+                        }
+                        catch
+                        {
+                            // best effort: the file stays in the game folder and is adopted by a later add
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private string UniqueMigrationTarget(string folder, string fileName)
+    {
+        var stem = Path.GetFileNameWithoutExtension(fileName);
+        var ext = Path.GetExtension(fileName);
+        var candidate = Path.Combine(folder, fileName);
+        var suffix = 2;
+        while (File.Exists(Path.Combine(_options.ClipsDir, candidate)) ||
+               _index.Any(clip => string.Equals(clip.FileName, candidate, StringComparison.OrdinalIgnoreCase)))
+        {
+            candidate = Path.Combine(folder, $"{stem}-{suffix++}{ext}");
+        }
+
+        return candidate;
     }
 
     private List<ClipMeta> LoadIndex()
@@ -467,16 +847,20 @@ public sealed class ClipStore : IClipStore
             throw new JsonException("clip entry is missing id, fileName or title");
         }
 
-        ValidateFileName(clip.Id, "clip id");
-        ValidateFileName(clip.FileName, "clip file name");
+        ValidateLeafName(clip.Id, "clip id");
+        if (!IsSafeRelativePath(clip.FileName))
+        {
+            throw new JsonException($"unsafe clip file name: {clip.FileName}");
+        }
+
         if (!string.IsNullOrEmpty(clip.ThumbnailFile))
         {
             // The thumbnail name is combined with the thumbnails directory for writes and deletes.
-            ValidateFileName(clip.ThumbnailFile, "thumbnail file name");
+            ValidateLeafName(clip.ThumbnailFile, "thumbnail file name");
         }
     }
 
-    private static void ValidateFileName(string name, string what)
+    private static void ValidateLeafName(string name, string what)
     {
         if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
             name.Contains(Path.DirectorySeparatorChar) || name.Contains(Path.AltDirectorySeparatorChar) ||

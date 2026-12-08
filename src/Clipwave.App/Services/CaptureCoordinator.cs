@@ -202,21 +202,23 @@ public partial class CaptureCoordinator : ObservableObject, IDisposable
         try
         {
             var window = TimeSpan.FromSeconds(Math.Max(5, _settings.Current.Replay.BufferSeconds));
-            var path = await _capture.SaveReplay(window, trigger, game, eventType).ConfigureAwait(false);
+            var resolvedGame = ResolveGameName(game);
+            var path = await _capture.SaveReplay(window, trigger, resolvedGame, eventType).ConfigureAwait(false);
 
-            var duration = await TryProbeDurationAsync(path).ConfigureAwait(false);
             ClipMeta meta;
             await using (var content = File.OpenRead(path))
             {
                 meta = await _clips.AddAsync(new ClipDraft
                 {
-                    Game = game,
+                    Game = resolvedGame,
                     Trigger = trigger,
                     EventType = eventType,
-                    DurationSec = duration,
                     SourceName = SelectedSource?.Name
                 }, content).ConfigureAwait(false);
             }
+
+            // Metadata is a bonus: a failed probe must never lose a saved clip.
+            await EnrichFromProbeAsync(meta).ConfigureAwait(false);
 
             // The clip is already in the library at this point: a thumbnail failure is only a warning.
             await _thumbnails.GenerateAsync(meta).ConfigureAwait(false);
@@ -294,21 +296,63 @@ public partial class CaptureCoordinator : ObservableObject, IDisposable
         _state.IsRecording = running;
     });
 
-    private async Task<double?> TryProbeDurationAsync(string path)
+    /// <summary>Event game wins, then the captured process/window, then "Sem jogo".</summary>
+    private string ResolveGameName(string? fromEvent)
+    {
+        if (!string.IsNullOrWhiteSpace(fromEvent))
+        {
+            return fromEvent.Trim();
+        }
+
+        var source = SelectedSource;
+        if (!string.IsNullOrWhiteSpace(source?.ProcessName))
+        {
+            var process = source.ProcessName.Trim();
+            if (process.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                process = process[..^4];
+            }
+
+            if (process.Length > 0)
+            {
+                return process;
+            }
+        }
+
+        return string.IsNullOrWhiteSpace(source?.Name) ? ClipMeta.UnnamedGame : source.Name.Trim();
+    }
+
+    /// <summary>Probes the saved file off the UI thread and fills capture metadata; failures are logged only.</summary>
+    private async Task EnrichFromProbeAsync(ClipMeta meta)
     {
         if (!_ffmpeg.IsAvailable)
         {
-            return null;
+            return;
         }
 
         try
         {
-            return (await _ffmpeg.ProbeAsync(path).ConfigureAwait(false)).Duration.TotalSeconds;
+            var path = _clips.GetFilePath(meta.Id);
+            if (path is null || !File.Exists(path))
+            {
+                return;
+            }
+
+            var info = await _ffmpeg.ProbeAsync(path).ConfigureAwait(false);
+            _clips.Update(meta.Id, new ClipUpdate
+            {
+                DurationSec = info.Duration > TimeSpan.Zero ? info.Duration.TotalSeconds : null,
+                Fps = info.Fps,
+                Width = info.Width > 0 ? info.Width : null,
+                Height = info.Height > 0 ? info.Height : null,
+                VideoCodec = info.VideoCodec,
+                AudioCodec = info.AudioCodec,
+                BitrateKbps = info.BitrateKbps
+            });
         }
         catch (Exception error)
         {
             _logger.Warn($"probe after save failed: {error.Message}");
-            return null;
         }
     }
 

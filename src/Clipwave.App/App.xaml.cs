@@ -3,6 +3,7 @@ using System.Windows.Threading;
 using Clipwave.App.Services;
 using Clipwave.App.ViewModels;
 using Clipwave.Core.Capture;
+using Clipwave.Core.Editing;
 using Clipwave.Core.Logging;
 using Clipwave.Core.Storage;
 using Microsoft.Extensions.DependencyInjection;
@@ -102,6 +103,7 @@ public partial class App : Application
             paths.Buffer,
             sp.GetRequiredService<AppLogger>()));
         services.AddSingleton<IAudioMonitor, AudioMonitor>();
+        services.AddSingleton<ClipEditService>();
         services.AddSingleton<IGameEventServer>(sp =>
         {
             var settings = sp.GetRequiredService<ISettingsStore>().Current;
