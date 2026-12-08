@@ -2,7 +2,6 @@ using Clipwave.Core.Models;
 using Xunit;
 
 namespace Clipwave.Tests;
-
 public sealed class ClipMetaTests
 {
     [Fact]
@@ -36,5 +35,21 @@ public sealed class ClipMetaTests
 
         Assert.Null(clip.QualityLabel);
         Assert.Null(clip.ResolutionLabel);
+    }
+
+    [Fact]
+    public void AudioTracksInfo_RoundTripsThroughTheClipIndexJson()
+    {
+        var clip = new ClipMeta
+        {
+            AudioTracksInfo = new ClipAudioTracks { GameAudioFile = "jogo/game.m4a", MicAudioFile = "mic/mic.wav" }
+        };
+
+        var json = System.Text.Json.JsonSerializer.Serialize(clip, Clipwave.Core.Storage.JsonDefaults.Options);
+        var loaded = System.Text.Json.JsonSerializer.Deserialize<ClipMeta>(json, Clipwave.Core.Storage.JsonDefaults.Options)!;
+
+        Assert.Contains("\"audioTracksInfo\"", json);
+        Assert.Equal("jogo/game.m4a", loaded.AudioTracksInfo!.GameAudioFile);
+        Assert.Equal("mic/mic.wav", loaded.AudioTracksInfo.MicAudioFile);
     }
 }
