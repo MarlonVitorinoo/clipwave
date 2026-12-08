@@ -1,6 +1,10 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Security.Cryptography;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Clipwave.App.Services;
+using Clipwave.Core.Capture;
 using Clipwave.Core.Models;
 using Clipwave.Core.Storage;
 
@@ -13,7 +17,10 @@ public partial class SettingsViewModel : ObservableObject
     private readonly NotificationService _notifications;
     private readonly NavigationService _navigation;
     private readonly OnboardingViewModel _onboarding;
-    private readonly AppPaths _paths;
+    private readonly IStorageRelocationService _storage;
+    private readonly StorageWorkflow _storageWorkflow;
+    private readonly CaptureCoordinator _capture;
+    private bool _isSaving;
 
     public SettingsViewModel(
         ISettingsStore settings,
@@ -21,91 +28,435 @@ public partial class SettingsViewModel : ObservableObject
         NotificationService notifications,
         NavigationService navigation,
         OnboardingViewModel onboarding,
-        AppPaths paths)
+        IStorageRelocationService storage,
+        StorageWorkflow storageWorkflow,
+        CaptureCoordinator capture)
     {
         _settings = settings;
         _dialogs = dialogs;
         _notifications = notifications;
         _navigation = navigation;
         _onboarding = onboarding;
-        _paths = paths;
+        _storage = storage;
+        _storageWorkflow = storageWorkflow;
+        _capture = capture;
 
         FpsOptions = new[] { 30, 60, 120, 144 };
-        Languages = new[] { "pt-BR", "en" };
+        SourceOptions = capture.Sources;
+        SourceOptions.CollectionChanged += (_, _) =>
+        {
+            if (SelectedSource is null)
+            {
+                SelectedSource = _capture.SelectedSource ?? SourceOptions.FirstOrDefault();
+            }
+        };
+        MicOptions = new ObservableCollection<AudioDeviceInfo> { new("", "Padrão do sistema") };
+        foreach (var mic in AudioDeviceCatalog.ListMicrophones())
+        {
+            MicOptions.Add(mic);
+        }
+
         Apply(settings.Current);
+        settings.Changed += next =>
+        {
+            if (!_isSaving)
+            {
+                UiThread.Run(() => Apply(next));
+            }
+        };
     }
 
     public IReadOnlyList<int> FpsOptions { get; }
 
-    public IReadOnlyList<string> Languages { get; }
+    public ObservableCollection<CaptureSourceInfo> SourceOptions { get; }
 
-    public string DataDirectory => _paths.Data;
+    public ObservableCollection<AudioDeviceInfo> MicOptions { get; }
 
-    public string VersionLabel => $"Clipwave {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.1.0"} • nativo Windows";
+    public string ResolutionNote =>
+        "O motor captura na resolução nativa da fonte. 1080p, 1440p e 4K entram quando o encoder suportar.";
+
+    public string EncoderInfo => "H.264 · GPU quando disponível";
+
+    public string EncoderNote => "Fallback automático para software.";
+
+    public string VersionLabel =>
+        $"Clipwave {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.2.0"} · nativo Windows";
+
+    public string BitrateLabel => $"{BitrateMbps} Mbps";
+
+    public string BufferLabel => BufferSeconds >= 60
+        ? $"{BufferSeconds / 60} min{(BufferSeconds % 60 > 0 ? $" {BufferSeconds % 60} s" : "")}"
+        : $"{BufferSeconds} s";
+
+    public string GameVolumeLabel => $"{GameVolume}%";
+
+    public string MicVolumeLabel => $"{MicVolume}%";
 
     [ObservableProperty]
-    private int _bufferSeconds;
+    private CaptureSourceInfo? _selectedSource;
 
     [ObservableProperty]
     private int _selectedFps;
 
     [ObservableProperty]
-    private bool _eventApiEnabled;
+    private int _bitrateMbps;
+
+    [ObservableProperty]
+    private int _bufferSeconds;
+
+    [ObservableProperty]
+    private AudioDeviceInfo? _selectedMic;
+
+    [ObservableProperty]
+    private bool _micEnabled;
+
+    [ObservableProperty]
+    private bool _gameEnabled;
+
+    [ObservableProperty]
+    private int _gameVolume;
+
+    [ObservableProperty]
+    private int _micVolume;
+
+    [ObservableProperty]
+    private bool _autoClipEnabled;
+
+    [ObservableProperty]
+    private bool _audioSpikeEnabled;
 
     [ObservableProperty]
     private int _sensitivity;
 
     [ObservableProperty]
-    private string _language = "pt-BR";
+    private string _cooldownText = "20";
 
     [ObservableProperty]
-    private bool _startMinimized;
+    private bool _eventApiEnabled;
+
+    [ObservableProperty]
+    private string _eventApiPortText = "47100";
+
+    [ObservableProperty]
+    private string _eventApiToken = "";
+
+    [ObservableProperty]
+    private string _clipsDirectory = "";
+
+    [ObservableProperty]
+    private bool _moveExistingClips;
+
+    [ObservableProperty]
+    private string _storageUsage = "";
+
+    [ObservableProperty]
+    private string _saveHotkey = "F8";
+
+    [ObservableProperty]
+    private string _bufferHotkey = "F9";
+
+    [ObservableProperty]
+    private string _autoClipHotkey = "F10";
+
+    [ObservableProperty]
+    private string _hotkeyHint = "";
+
+    [ObservableProperty]
+    private bool _pendingRestart;
+
+    partial void OnBitrateMbpsChanged(int value) => OnPropertyChanged(nameof(BitrateLabel));
+
+    partial void OnBufferSecondsChanged(int value) => OnPropertyChanged(nameof(BufferLabel));
+
+    partial void OnGameVolumeChanged(int value) => OnPropertyChanged(nameof(GameVolumeLabel));
+
+    partial void OnMicVolumeChanged(int value) => OnPropertyChanged(nameof(MicVolumeLabel));
+
+    partial void OnSaveHotkeyChanged(string value) => UpdateHotkeyHint();
+
+    partial void OnBufferHotkeyChanged(string value) => UpdateHotkeyHint();
+
+    partial void OnAutoClipHotkeyChanged(string value) => UpdateHotkeyHint();
 
     [RelayCommand]
-    private void Save()
+    private void RefreshSources()
     {
-        try
-        {
-            _settings.Patch(new
-            {
-                capture = new { fps = SelectedFps },
-                replay = new { bufferSeconds = BufferSeconds },
-                autoClip = new { eventApi = EventApiEnabled, sensitivity = Sensitivity },
-                ui = new { language = Language, startMinimized = StartMinimized }
-            });
-            _notifications.Notify("Configurações salvas.", ToastKind.Success);
-        }
-        catch (Exception error)
-        {
-            _notifications.Notify($"Não foi possível salvar: {error.Message}", ToastKind.Error);
-        }
+        _capture.RefreshSources();
+        SelectedSource = _capture.SelectedSource ?? SourceOptions.FirstOrDefault();
     }
 
     [RelayCommand]
-    private void Reset()
+    private void ChooseFolder()
     {
-        if (!_dialogs.Confirm("Restaurar todas as configurações padrão?"))
+        var picked = _dialogs.PickFolder("Escolher pasta dos clipes");
+        if (picked is null)
         {
             return;
         }
 
-        Apply(_settings.Reset());
-        _notifications.Notify("Configurações restauradas.", ToastKind.Info);
+        var validation = _storage.ValidateTarget(picked);
+        if (!validation.IsValid)
+        {
+            _dialogs.Alert(validation.Error ?? "Pasta inválida.", "Pasta dos clipes");
+            return;
+        }
+
+        ClipsDirectory = validation.FullPath;
+        RefreshStorageUsage(validation.FullPath);
     }
 
     [RelayCommand]
-    private void OpenDataFolder() => _dialogs.RevealFolder(DataDirectory);
+    private void OpenFolder() => _dialogs.RevealFolder(ClipsDirectory);
 
     [RelayCommand]
-    private void ShowOnboarding() => _navigation.Navigate(_onboarding);
+    private void GenerateToken() =>
+        EventApiToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+
+    [RelayCommand]
+    private void ClearToken() => EventApiToken = "";
+
+    [RelayCommand]
+    private void Discard()
+    {
+        Apply(_settings.Current);
+        _notifications.Notify("Alterações descartadas.", ToastKind.Info);
+    }
+
+    [RelayCommand]
+    private void RestoreDefaults()
+    {
+        if (!_dialogs.Confirm(
+                "Restaurar todos os ajustes para o padrão? A pasta atual dos clipes é mantida para não perder a biblioteca.",
+                "Restaurar padrões"))
+        {
+            return;
+        }
+
+        var clipsDir = _settings.Current.Storage.ClipsDir;
+        _settings.Reset();
+        if (!string.IsNullOrWhiteSpace(clipsDir))
+        {
+            _settings.Patch(new { storage = new { clipsDir } });
+        }
+
+        Apply(_settings.Current);
+        _notifications.Notify("Ajustes restaurados.", ToastKind.Info);
+    }
+
+    [RelayCommand]
+    private void RestartNow() => StorageWorkflow.Restart();
+
+    [RelayCommand]
+    private void ShowOnboarding()
+    {
+        _onboarding.Start();
+        _navigation.Navigate(_onboarding);
+    }
+
+    [RelayCommand]
+    private async Task Save()
+    {
+        if (!TryBuildPatch(out var patch, out var error))
+        {
+            _notifications.Notify(error!, ToastKind.Error);
+            return;
+        }
+
+        var before = _settings.Current;
+        var targetFolder = ClipsDirectory;
+        var moveExisting = MoveExistingClips;
+        var storageChanged = !StorageRelocationService.IsSamePath(targetFolder, _storage.ClipsDirectory);
+        var hotkeysChanged =
+            !string.Equals(before.Hotkeys.SaveClip, SaveHotkey.Trim(), StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(before.Hotkeys.ToggleBuffer, BufferHotkey.Trim(), StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(before.Hotkeys.ToggleAutoClip, AutoClipHotkey.Trim(), StringComparison.OrdinalIgnoreCase);
+
+        _isSaving = true;
+        try
+        {
+            _settings.Patch(patch);
+            if (SelectedSource is not null)
+            {
+                _capture.SelectedSource = SelectedSource;
+            }
+
+            _capture.AutoClipEnabled = AutoClipEnabled;
+            _notifications.Notify("Configurações salvas.", ToastKind.Success);
+        }
+        catch (Exception exception)
+        {
+            _notifications.Notify($"Não foi possível salvar: {exception.Message}", ToastKind.Error);
+            return;
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+
+        if (storageChanged)
+        {
+            if (await _storageWorkflow.ApplyAsync(targetFolder, moveExisting, promptRestart: false))
+            {
+                PendingRestart = true;
+                _storageWorkflow.PromptRestart();
+            }
+        }
+        else if (hotkeysChanged)
+        {
+            PendingRestart = true;
+            _storageWorkflow.PromptRestart();
+        }
+
+        Apply(_settings.Current);
+    }
+
+    private bool TryBuildPatch(out object patch, out string? error)
+    {
+        patch = new object();
+        error = null;
+
+        var hotkeys = new[]
+        {
+            ("Salvar clipe", SaveHotkey),
+            ("Ligar/desligar buffer", BufferHotkey),
+            ("Ligar/desligar auto-clip", AutoClipHotkey)
+        };
+        foreach (var (label, value) in hotkeys)
+        {
+            if (!HotkeyManager.TryParse(value?.Trim() ?? "", out _, out _))
+            {
+                error = $"Atalho inválido em “{label}”: use F8, Ctrl+Shift+S, Alt+F4…";
+                return false;
+            }
+        }
+
+        if (hotkeys.Select(h => h.Item2.Trim().ToUpperInvariant()).Distinct().Count() < hotkeys.Length)
+        {
+            error = "Dois atalhos usam a mesma tecla. Escolha teclas diferentes.";
+            return false;
+        }
+
+        if (!int.TryParse(EventApiPortText.Trim(), out var port) || port is < 1024 or > 65535)
+        {
+            error = "A porta da API de eventos precisa estar entre 1024 e 65535.";
+            return false;
+        }
+
+        if (!int.TryParse(CooldownText.Trim(), out var cooldown) || cooldown is < 0 or > 3600)
+        {
+            error = "O cooldown do auto-clip precisa estar entre 0 e 3600 segundos.";
+            return false;
+        }
+
+        patch = new
+        {
+            capture = new
+            {
+                sourceId = SelectedSource?.Id ?? _settings.Current.Capture.SourceId ?? "",
+                sourceName = SelectedSource?.Name ?? _settings.Current.Capture.SourceName ?? "",
+                fps = SelectedFps,
+                bitrateMbps = BitrateMbps,
+                resolution = "native"
+            },
+            audio = new
+            {
+                micDeviceId = SelectedMic?.Id ?? "",
+                micEnabled = MicEnabled,
+                gameEnabled = GameEnabled,
+                micVolume = MicVolume,
+                gameVolume = GameVolume
+            },
+            replay = new { bufferSeconds = BufferSeconds },
+            autoClip = new
+            {
+                enabled = AutoClipEnabled,
+                audioSpike = AudioSpikeEnabled,
+                sensitivity = Sensitivity,
+                cooldownSec = cooldown
+            },
+            privacy = new { eventApiPort = port, eventApiToken = EventApiToken.Trim() },
+            hotkeys = new
+            {
+                saveClip = SaveHotkey.Trim().ToUpperInvariant(),
+                toggleBuffer = BufferHotkey.Trim().ToUpperInvariant(),
+                toggleAutoClip = AutoClipHotkey.Trim().ToUpperInvariant()
+            }
+        };
+        return true;
+    }
 
     private void Apply(AppSettings settings)
     {
-        BufferSeconds = settings.Replay.BufferSeconds;
+        SelectedSource = SourceOptions.FirstOrDefault(s => s.Id == settings.Capture.SourceId)
+                          ?? _capture.SelectedSource
+                          ?? SourceOptions.FirstOrDefault();
         SelectedFps = settings.Capture.Fps;
-        EventApiEnabled = settings.AutoClip.EventApi;
+        BitrateMbps = settings.Capture.BitrateMbps;
+        BufferSeconds = settings.Replay.BufferSeconds;
+
+        SelectedMic = MicOptions.FirstOrDefault(m => m.Id == (settings.Audio.MicDeviceId ?? "")) ?? MicOptions[0];
+        MicEnabled = settings.Audio.MicEnabled;
+        GameEnabled = settings.Audio.GameEnabled;
+        GameVolume = settings.Audio.GameVolume;
+        MicVolume = settings.Audio.MicVolume;
+
+        AutoClipEnabled = settings.AutoClip.Enabled;
+        AudioSpikeEnabled = settings.AutoClip.AudioSpike;
         Sensitivity = settings.AutoClip.Sensitivity;
-        Language = settings.Ui.Language;
-        StartMinimized = settings.Ui.StartMinimized;
+        CooldownText = settings.AutoClip.CooldownSec.ToString();
+        EventApiEnabled = settings.AutoClip.EventApi;
+        EventApiPortText = settings.Privacy.EventApiPort.ToString();
+        EventApiToken = settings.Privacy.EventApiToken ?? "";
+
+        ClipsDirectory = _storage.ClipsDirectory;
+        MoveExistingClips = false;
+
+        SaveHotkey = settings.Hotkeys.SaveClip;
+        BufferHotkey = settings.Hotkeys.ToggleBuffer;
+        AutoClipHotkey = settings.Hotkeys.ToggleAutoClip;
+        UpdateHotkeyHint();
+        RefreshStorageUsage();
+    }
+
+    private void UpdateHotkeyHint()
+    {
+        HotkeyHint = "";
+        foreach (var value in new[] { SaveHotkey, BufferHotkey, AutoClipHotkey })
+        {
+            if (!HotkeyManager.TryParse(value?.Trim() ?? "", out _, out _))
+            {
+                HotkeyHint = "Formato inválido. Use F8, Ctrl+Shift+S, Alt+F4…";
+                return;
+            }
+        }
+
+        if (new[] { SaveHotkey, BufferHotkey, AutoClipHotkey }
+                .Select(v => v.Trim().ToUpperInvariant())
+                .Distinct()
+                .Count() < 3)
+        {
+            HotkeyHint = "Dois atalhos usam a mesma tecla.";
+        }
+    }
+
+    private void RefreshStorageUsage(string? path = null)
+    {
+        var directory = path ?? _storage.ClipsDirectory;
+        var size = HomeViewModel.FormatSize(_storage.GetDirectorySize(directory));
+        var free = FreeSpace(directory);
+        StorageUsage = free is null ? $"{size} em clipes" : $"{size} em clipes · {free} livres";
+    }
+
+    private static string? FreeSpace(string path)
+    {
+        try
+        {
+            var root = Path.GetPathRoot(path);
+            return root is null ? null : HomeViewModel.FormatSize(new DriveInfo(root).AvailableFreeSpace);
+        }
+        catch
+        {
+            return null;
+        }
     }
 }

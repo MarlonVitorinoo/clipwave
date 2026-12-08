@@ -1,11 +1,11 @@
 using System.Collections.ObjectModel;
-using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Clipwave.App.Services;
 using Clipwave.Core.Models;
+using Clipwave.Core.Storage;
 
 namespace Clipwave.App.ViewModels;
 
@@ -16,6 +16,8 @@ public partial class MainViewModel : ObservableObject
     private readonly NavigationService _navigation;
     private readonly CaptureCoordinator _capture;
     private readonly DialogService _dialogs;
+    private readonly IStorageRelocationService _storage;
+    private readonly StorageWorkflow _storageWorkflow;
     private bool _syncingNav;
 
     public MainViewModel(
@@ -26,14 +28,19 @@ public partial class MainViewModel : ObservableObject
         DialogService dialogs,
         HomeViewModel home,
         LibraryViewModel library,
-        SettingsViewModel settings)
+        SettingsViewModel settings,
+        IStorageRelocationService storage,
+        StorageWorkflow storageWorkflow)
     {
         _navigation = navigation;
         _capture = capture;
         _dialogs = dialogs;
+        _storage = storage;
+        _storageWorkflow = storageWorkflow;
         State = state;
         Notifications = notifications;
-        ClipsPath = Path.Combine(state.DataDirectory, "clips");
+        _clipsPath = storage.ClipsDirectory;
+        _storageUsageLabel = UsageLabel();
 
         NavItems = new ObservableCollection<NavItem>
         {
@@ -55,6 +62,14 @@ public partial class MainViewModel : ObservableObject
             }
         };
         SelectedNav = NavItems[0];
+
+        state.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(AppState.ClipsDirectory))
+            {
+                RefreshStorage();
+            }
+        };
     }
 
     public ObservableCollection<NavItem> NavItems { get; }
@@ -62,8 +77,6 @@ public partial class MainViewModel : ObservableObject
     public AppState State { get; }
 
     public NotificationService Notifications { get; }
-
-    public string ClipsPath { get; }
 
     [ObservableProperty]
     private NavItem? _selectedNav;
@@ -74,7 +87,16 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _currentPageTitle = "Início";
 
-    partial void OnCurrentViewChanged(object? value) =>
+    [ObservableProperty]
+    private string _clipsPath;
+
+    [ObservableProperty]
+    private string _storageUsageLabel;
+
+    public bool IsOnboarding => CurrentView is OnboardingViewModel;
+
+    partial void OnCurrentViewChanged(object? value)
+    {
         CurrentPageTitle = value switch
         {
             HomeViewModel => "Início",
@@ -83,6 +105,8 @@ public partial class MainViewModel : ObservableObject
             OnboardingViewModel => "Boas-vindas",
             _ => "Clipwave"
         };
+        OnPropertyChanged(nameof(IsOnboarding));
+    }
 
     partial void OnSelectedNavChanged(NavItem? value)
     {
@@ -99,10 +123,27 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void OpenDataFolder() => _dialogs.RevealFolder(State.DataDirectory);
+    private void OpenDataFolder() => _dialogs.RevealFolder(ClipsPath);
+
+    [RelayCommand]
+    private async Task ChooseStorageFolder()
+    {
+        if (await _storageWorkflow.PickAndApplyAsync())
+        {
+            RefreshStorage();
+        }
+    }
 
     [RelayCommand]
     private async Task SaveClip() => await _capture.SaveClipAsync(ClipTrigger.Manual);
+
+    private void RefreshStorage()
+    {
+        ClipsPath = _storage.ClipsDirectory;
+        StorageUsageLabel = UsageLabel();
+    }
+
+    private string UsageLabel() => $"{HomeViewModel.FormatSize(_storage.GetDirectorySize(ClipsPath))} em clipes";
 
     private static Geometry LoadIcon(string key) => (Geometry)Application.Current.FindResource(key);
 }

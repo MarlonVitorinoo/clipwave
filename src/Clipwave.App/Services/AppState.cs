@@ -6,14 +6,23 @@ namespace Clipwave.App.Services;
 /// <summary>Shell-wide capture state shared by the rail pill, Home and the hero card.</summary>
 public partial class AppState : ObservableObject
 {
-    public AppState(AppPaths paths, ISettingsStore settings)
+    private readonly IStorageRelocationService _storage;
+
+    public AppState(IStorageRelocationService storage, ISettingsStore settings)
     {
-        DataDirectory = paths.Data;
+        _storage = storage;
+        _clipsDirectory = storage.ClipsDirectory;
         _bufferSeconds = settings.Current.Replay.BufferSeconds;
-        settings.Changed += next => BufferSeconds = next.Replay.BufferSeconds;
+        settings.Changed += next =>
+        {
+            BufferSeconds = next.Replay.BufferSeconds;
+            ClipsDirectory = _storage.ClipsDirectory;
+        };
     }
 
-    public string DataDirectory { get; }
+    /// <summary>Effective folder of the clip library (it follows the storage setting).</summary>
+    [ObservableProperty]
+    private string _clipsDirectory;
 
     [ObservableProperty]
     private bool _isRecording;

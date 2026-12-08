@@ -6,7 +6,8 @@ public sealed class CaptureSettings
     public string? SourceName { get; set; }
     public int Fps { get; set; } = 60;
     public int BitrateMbps { get; set; } = 20;
-    public string Resolution { get; set; } = "1080p";
+    // Only "native" is honoured by the engine today (see CaptureOptionsFactory).
+    public string Resolution { get; set; } = "native";
     public CaptureCodec Codec { get; set; } = CaptureCodec.Auto;
 }
 
@@ -14,6 +15,7 @@ public sealed class AudioSettings
 {
     public string? MicDeviceId { get; set; }
     public bool MicEnabled { get; set; } = true;
+    public bool GameEnabled { get; set; } = true;
     public int MicVolume { get; set; } = 100;
     public int GameVolume { get; set; } = 100;
     public bool SeparateTracks { get; set; }
@@ -51,6 +53,7 @@ public sealed class UiSettings
 {
     public string Language { get; set; } = "pt-BR";
     public bool StartMinimized { get; set; }
+    public bool OnboardingDone { get; set; }
 }
 
 public sealed class PrivacySettings

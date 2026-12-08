@@ -89,7 +89,7 @@ public partial class HomeViewModel : ObservableObject
     private void OpenLibrary() => _navigation.Navigate(Library);
 
     [RelayCommand]
-    private void OpenDataFolder() => _dialogs.RevealFolder(_state.DataDirectory);
+    private void OpenDataFolder() => _dialogs.RevealFolder(_state.ClipsDirectory);
 
     private void Reload()
     {

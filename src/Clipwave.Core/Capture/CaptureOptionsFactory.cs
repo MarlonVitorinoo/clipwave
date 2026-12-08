@@ -90,7 +90,7 @@ public static class CaptureOptionsFactory
         audio.AudioSources.Clear();
 
         // System/game output: WASAPI loopback of the default render device.
-        if (settings.Audio.GameVolume > 0)
+        if (settings.Audio.GameEnabled && settings.Audio.GameVolume > 0)
         {
             var loopback = Safe(() => LoopbackAudioSource.Default);
             if (loopback is not null)

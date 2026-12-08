@@ -50,12 +50,14 @@
             BorderThickness="1">
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="236" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- fixed sidebar: brand, nav, storage, local-first -->
+            <!-- fixed sidebar: brand, nav, storage, local-first; the onboarding tour owns the whole stage -->
             <controls:SidebarRail Grid.Column="0"
+                                  Width="236"
+                                  Visibility="{Binding IsOnboarding, Converter={StaticResource InverseBoolToVisibility}}"
                                   ItemsSource="{Binding NavItems}"
                                   SelectedItem="{Binding SelectedNav}" />
 
