@@ -107,4 +107,58 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.NotNull(seen);
         Assert.True(seen!.AutoClip.Enabled);
     }
+
+    [Fact]
+    public void Capture_Foreground_Defaults_Are_Applied()
+    {
+        var capture = NewStore().Current.Capture;
+
+        Assert.True(capture.AutoDetectForeground);
+        Assert.Equal("auto", capture.CaptureMode);
+        Assert.Null(capture.PreferredSourceId);
+    }
+
+    [Fact]
+    public void Legacy_Settings_Without_New_Capture_Keys_Merge_With_Defaults()
+    {
+        var file = _dir.Sub("legacy", "settings.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, """{ "capture": { "fps": 30 } }""");
+
+        var capture = new SettingsStore(file).Current.Capture;
+
+        Assert.Equal(30, capture.Fps);
+        Assert.True(capture.AutoDetectForeground);
+        Assert.Equal("auto", capture.CaptureMode);
+    }
+
+    [Fact]
+    public void Capture_Mode_And_Preferred_Source_Round_Trip()
+    {
+        var store = NewStore();
+        store.Patch(new
+        {
+            capture = new
+            {
+                captureMode = "window",
+                preferredSourceId = "window:1234",
+                autoDetectForeground = false
+            }
+        });
+
+        var capture = NewStore().Current.Capture;
+
+        Assert.Equal("window", capture.CaptureMode);
+        Assert.Equal("window:1234", capture.PreferredSourceId);
+        Assert.False(capture.AutoDetectForeground);
+    }
+
+    [Fact]
+    public void Capture_Mode_Rejects_Unknown_Values()
+    {
+        var store = NewStore();
+
+        Assert.Throws<ArgumentException>(() => store.Patch(new { capture = new { captureMode = "monitor" } }));
+        Assert.Equal("auto", store.Current.Capture.CaptureMode);
+    }
 }

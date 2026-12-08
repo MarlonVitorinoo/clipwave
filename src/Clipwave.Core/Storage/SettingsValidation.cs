@@ -23,6 +23,11 @@ public static class SettingsValidation
             throw new ArgumentException("capture.resolution must be native, 1080p, 1440p or 4k");
         }
 
+        if (!CaptureModes.IsValid(capture.CaptureMode))
+        {
+            throw new ArgumentException("capture.captureMode must be auto, window or display");
+        }
+
         var audio = settings.Audio;
         if (audio.MicVolume is < 0 or > 100 || audio.GameVolume is < 0 or > 100)
         {
