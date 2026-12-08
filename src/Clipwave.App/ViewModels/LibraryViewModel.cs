@@ -405,6 +405,13 @@ public partial class LibraryViewModel : ObservableObject
         try
         {
             await _clips.DeleteAsync(item.Meta.Id);
+            // Drop the stale row now: the debounced reload is still ~200 ms away and
+            // commands on the deleted clip would throw in between.
+            if (SelectedClip?.Meta.Id == item.Meta.Id)
+            {
+                SelectedClip = null;
+            }
+
             _notifications.Notify("Clipe excluído.", ToastKind.Success);
         }
         catch (Exception error)

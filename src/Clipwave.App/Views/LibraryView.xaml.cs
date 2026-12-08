@@ -40,6 +40,9 @@ public partial class LibraryView : UserControl
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         _timer.Stop();
+        // MediaElement keeps the file open with UnloadedBehavior=Manual; release it so a
+        // clip can be trimmed or deleted while another view is open.
+        CloseMedia();
         Detach();
     }
 

@@ -40,6 +40,9 @@ public sealed class CaptureService : ICaptureService
     /// <summary>Data that has not reached a complete MP4 fragment yet is skipped at the live tail.</summary>
     private static readonly TimeSpan TailSafety = TimeSpan.FromSeconds(1.5);
 
+    /// <summary>A saved replay younger than this may still be on its way into the library.</summary>
+    private static readonly TimeSpan SavedFileGrace = TimeSpan.FromHours(1);
+
     private readonly IFfmpegTool _ffmpeg;
     private readonly string _bufferDirectory;
     private readonly AppLogger? _logger;
@@ -115,6 +118,8 @@ public sealed class CaptureService : ICaptureService
 
             // buffer + slack: by the time a segment rotates the next one already covers a full window.
             var rotation = TimeSpan.FromSeconds(Math.Max(30, settings.Replay.BufferSeconds + 15));
+            // A failed rotation may have left the previous timer behind.
+            _rotation?.Dispose();
             _rotation = new Timer(_ => Rotate(source), null, rotation, rotation);
         }
 
@@ -170,12 +175,13 @@ public sealed class CaptureService : ICaptureService
             _activeSaves++;
         }
 
-        var savedDirectory = Path.Combine(_bufferDirectory, "saved");
-        Directory.CreateDirectory(savedDirectory);
-        var target = ClipNames.Create(savedDirectory, DateTimeOffset.Now, game, trigger);
         var parts = new List<string>();
+        string? target = null;
         try
         {
+            var savedDirectory = Path.Combine(_bufferDirectory, "saved");
+            Directory.CreateDirectory(savedDirectory);
+            target = ClipNames.Create(savedDirectory, DateTimeOffset.Now, game, trigger);
             var windowStart = now - window;
             foreach (var segment in snapshot.Where(s => s.End > windowStart).OrderBy(s => s.Start))
             {
@@ -207,7 +213,11 @@ public sealed class CaptureService : ICaptureService
         }
         catch
         {
-            TryDelete(target);
+            if (target is not null)
+            {
+                TryDelete(target);
+            }
+
             throw;
         }
         finally
@@ -223,9 +233,9 @@ public sealed class CaptureService : ICaptureService
             }
         }
 
-        _logger?.Info($"replay saved: {Path.GetFileName(target)} ({trigger}{(eventType is null ? "" : $"/{eventType}")})");
-        ReplaySaved?.Invoke(target);
-        return target;
+        _logger?.Info($"replay saved: {Path.GetFileName(target!)} ({trigger}{(eventType is null ? "" : $"/{eventType}")})");
+        ReplaySaved?.Invoke(target!);
+        return target!;
     }
 
     public void Dispose() => Stop();
@@ -326,6 +336,24 @@ public sealed class CaptureService : ICaptureService
         {
             _logger?.Error("replay rotation failed", error);
             CaptureError?.Invoke($"falha ao rotacionar o buffer: {error.Message}");
+
+            // The old segment was stopped and the new one could not start: the buffer is
+            // dead. Say so instead of leaving the UI showing "buffer active" forever.
+            bool stopped;
+            lock (_gate)
+            {
+                stopped = _recorder is null;
+                if (stopped)
+                {
+                    _segments.Clear();
+                    _settings = null;
+                }
+            }
+
+            if (stopped)
+            {
+                BufferStateChanged?.Invoke(false);
+            }
         }
     }
 
@@ -354,6 +382,13 @@ public sealed class CaptureService : ICaptureService
 
     private void CleanRollingFiles()
     {
+        // Callers hold _gate. An in-flight save is reading these files: deleting them
+        // would lose the clip it is building.
+        if (_activeSaves > 0)
+        {
+            return;
+        }
+
         try
         {
             foreach (var file in Directory.EnumerateFiles(_bufferDirectory, "rolling_*.mp4"))
@@ -361,13 +396,17 @@ public sealed class CaptureService : ICaptureService
                 TryDelete(file);
             }
 
-            // Saved replays are scratch files: the library keeps its own copy.
+            // Saved replays are scratch files: the library keeps its own copy. A recent one
+            // may still be on its way there, so only stale leftovers are removed.
             var saved = Path.Combine(_bufferDirectory, "saved");
             if (Directory.Exists(saved))
             {
                 foreach (var file in Directory.EnumerateFiles(saved, "*.mp4"))
                 {
-                    TryDelete(file);
+                    if (DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > SavedFileGrace)
+                    {
+                        TryDelete(file);
+                    }
                 }
             }
         }

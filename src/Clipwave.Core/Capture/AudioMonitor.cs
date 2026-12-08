@@ -51,8 +51,19 @@ public sealed class AudioMonitor : IAudioMonitor
             }
 
             var capture = new WasapiLoopbackCapture();
-            capture.DataAvailable += OnDataAvailable;
-            capture.StartRecording();
+            try
+            {
+                capture.DataAvailable += OnDataAvailable;
+                capture.StartRecording();
+            }
+            catch
+            {
+                // No device / device busy: release the WASAPI resources before reporting.
+                capture.DataAvailable -= OnDataAvailable;
+                capture.Dispose();
+                throw;
+            }
+
             _capture = capture;
             _timer = new Timer(_ => Emit(), null, Window, Window);
         }

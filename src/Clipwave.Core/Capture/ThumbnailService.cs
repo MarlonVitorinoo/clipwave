@@ -64,13 +64,18 @@ public sealed class ThumbnailService
             var output = Path.Combine(_thumbnailsDir, fileName);
             Directory.CreateDirectory(_thumbnailsDir);
 
+            // Write beside the final file and swap only on success: a failed regeneration
+            // must not destroy the cover the clip already has. The .jpg suffix keeps
+            // ffmpeg's muxer guess working.
+            var pending = output + ".tmp.jpg";
             try
             {
-                await _ffmpeg.ThumbnailAsync(source, output, PickTime(info.Duration), cancellationToken).ConfigureAwait(false);
+                await _ffmpeg.ThumbnailAsync(source, pending, PickTime(info.Duration), cancellationToken).ConfigureAwait(false);
+                File.Move(pending, output, overwrite: true);
             }
             catch
             {
-                TryDelete(output);
+                TryDelete(pending);
                 throw;
             }
 

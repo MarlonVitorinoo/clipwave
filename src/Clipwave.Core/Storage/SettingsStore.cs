@@ -96,9 +96,7 @@ public sealed class SettingsStore : ISettingsStore
             Directory.CreateDirectory(dir);
         }
 
-        var tmp = FilePath + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(next, JsonDefaults.Options));
-        File.Move(tmp, FilePath, overwrite: true);
+        AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(next, JsonDefaults.Options));
 
         _settings = next;
         var snapshot = Clone(next);

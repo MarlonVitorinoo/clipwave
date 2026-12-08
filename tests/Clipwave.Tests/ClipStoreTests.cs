@@ -215,4 +215,75 @@ public sealed class ClipStoreTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => store.ReplaceMediaAsync("missing", new MemoryStream(new byte[] { 1 })));
     }
+
+    [Fact]
+    public async Task ConcurrentAdds_GetDistinctFileNames()
+    {
+        var store = NewStore();
+        var gated = new GatedStream();
+
+        // Parked inside the copy, so its .part file is already open when the second add runs.
+        var first = store.AddAsync(new ClipDraft { Game = "Valorant" }, gated);
+        var second = store.AddAsync(new ClipDraft { Game = "Valorant" }, new MemoryStream(Encoding.UTF8.GetBytes("second")));
+
+        gated.Release();
+        var a = await first;
+        var b = await second;
+
+        Assert.NotEqual(a.FileName, b.FileName);
+        Assert.Equal(2, store.List().Total);
+        Assert.True(File.Exists(Path.Combine(store.ClipsDirectory, a.FileName)));
+        Assert.True(File.Exists(Path.Combine(store.ClipsDirectory, b.FileName)));
+    }
+
+    [Theory]
+    [InlineData("""{ "id": "abc", "fileName": "safe.mp4", "title": "t", "thumbnailFile": "../victim.jpg" }""")]
+    [InlineData("""{ "id": "../evil", "fileName": "safe.mp4", "title": "t" }""")]
+    public async Task Index_WithTraversalNames_IsQuarantined(string entry)
+    {
+        Directory.CreateDirectory(_dir.Sub("clips"));
+        Directory.CreateDirectory(_dir.Sub("thumbnails"));
+        var victim = _dir.Sub("victim.jpg");
+        await File.WriteAllTextAsync(victim, "keep me");
+        await File.WriteAllTextAsync(_dir.Sub("clips.json"), $$"""
+            { "version": 1, "clips": [ {{entry}} ] }
+            """);
+
+        var store = NewStore();
+
+        Assert.Equal(0, store.List().Total);
+        Assert.Single(Directory.GetFiles(_dir.Sub(""), "clips.json.corrupt-*"));
+        await store.DeleteAsync("abc");
+        Assert.True(File.Exists(victim));
+    }
+
+    /// <summary>Reads block until the test releases them: lets two adds really overlap.</summary>
+    private sealed class GatedStream : Stream
+    {
+        private readonly TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Release() => _gate.TrySetResult();
+
+        public override int Read(byte[] buffer, int offset, int count) => 0;
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => GateAsync();
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => new(GateAsync());
+
+        private async Task<int> GateAsync()
+        {
+            await _gate.Task;
+            return 0;
+        }
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => 0;
+        public override long Position { get => 0; set { } }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => 0;
+        public override void SetLength(long value) { }
+        public override void Write(byte[] buffer, int offset, int count) { }
+    }
 }

@@ -34,6 +34,7 @@ public sealed class ClipStore : IClipStore
     private readonly ClipStoreOptions _options;
     private readonly object _gate = new();
     private readonly List<ClipMeta> _index;
+    private readonly HashSet<string> _pendingNames = new(StringComparer.OrdinalIgnoreCase);
     private readonly Func<DateTimeOffset> _now;
 
     public ClipStore(ClipStoreOptions options)
@@ -66,6 +67,9 @@ public sealed class ClipStore : IClipStore
         lock (_gate)
         {
             fileName = UniqueFileName(game ?? "clip", createdAt, trigger, ext);
+            // Reserve the name: the file only appears on disk when the copy finishes, so a
+            // concurrent add could otherwise pick the same name and share the .part file.
+            _pendingNames.Add(fileName);
         }
 
         var filePath = Path.Combine(_options.ClipsDir, fileName);
@@ -85,6 +89,13 @@ public sealed class ClipStore : IClipStore
         {
             TryDelete(partPath);
             throw;
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                _pendingNames.Remove(fileName);
+            }
         }
 
         var meta = new ClipMeta
@@ -401,7 +412,8 @@ public sealed class ClipStore : IClipStore
         var stem = $"{Slugify(baseName)}_{date.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture)}_{TriggerSlug(trigger)}";
         var fileName = $"{stem}.{ext}";
         var suffix = 2;
-        while (_index.Any(clip => string.Equals(clip.FileName, fileName, StringComparison.OrdinalIgnoreCase)) ||
+        while (_pendingNames.Contains(fileName) ||
+               _index.Any(clip => string.Equals(clip.FileName, fileName, StringComparison.OrdinalIgnoreCase)) ||
                File.Exists(Path.Combine(_options.ClipsDir, fileName)))
         {
             fileName = $"{stem}-{suffix++}.{ext}";
@@ -455,19 +467,27 @@ public sealed class ClipStore : IClipStore
             throw new JsonException("clip entry is missing id, fileName or title");
         }
 
-        if (clip.FileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
-            clip.FileName.Contains(Path.DirectorySeparatorChar) || clip.FileName.Contains(Path.AltDirectorySeparatorChar))
+        ValidateFileName(clip.Id, "clip id");
+        ValidateFileName(clip.FileName, "clip file name");
+        if (!string.IsNullOrEmpty(clip.ThumbnailFile))
         {
-            throw new JsonException($"unsafe clip file name: {clip.FileName}");
+            // The thumbnail name is combined with the thumbnails directory for writes and deletes.
+            ValidateFileName(clip.ThumbnailFile, "thumbnail file name");
         }
     }
 
-    private void Persist()
+    private static void ValidateFileName(string name, string what)
     {
-        var tmp = _options.IndexFile + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(new ClipIndex { Clips = _index }, JsonDefaults.Options));
-        File.Move(tmp, _options.IndexFile, overwrite: true);
+        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            name.Contains(Path.DirectorySeparatorChar) || name.Contains(Path.AltDirectorySeparatorChar) ||
+            name is "." or "..")
+        {
+            throw new JsonException($"unsafe {what}: {name}");
+        }
     }
+
+    private void Persist() =>
+        AtomicFile.WriteAllText(_options.IndexFile, JsonSerializer.Serialize(new ClipIndex { Clips = _index }, JsonDefaults.Options));
 
     private sealed class ClipIndex
     {

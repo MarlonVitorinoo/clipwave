@@ -56,6 +56,40 @@ public sealed class ThumbnailServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task FailedRegeneration_KeepsTheExistingThumbnail()
+    {
+        var clipsDir = _dir.Sub("clips");
+        var thumbsDir = _dir.Sub("thumbnails");
+        var store = new ClipStore(new ClipStoreOptions { ClipsDir = clipsDir, ThumbnailsDir = thumbsDir, IndexFile = _dir.Sub("clips.json") });
+        ClipMeta clip;
+        await using (var content = new MemoryStream(new byte[] { 1, 2, 3 }))
+        {
+            clip = await store.AddAsync(new ClipDraft { Game = "Test" }, content);
+        }
+
+        var existing = Path.Combine(thumbsDir, $"{clip.Id}.jpg");
+        await File.WriteAllTextAsync(existing, "old-cover");
+        store.Update(clip.Id, new ClipUpdate { ThumbnailFile = $"{clip.Id}.jpg" });
+        clip = store.Get(clip.Id)!;
+
+        var ffmpeg = new FakeFfmpegTool
+        {
+            OnThumbnail = async (_, output, _) =>
+            {
+                await File.WriteAllTextAsync(output, "half-written");
+                throw new IOException("ffmpeg died");
+            }
+        };
+        var service = new ThumbnailService(ffmpeg, store, thumbsDir, new AppLogger(_dir.Sub("logs")));
+
+        var result = await service.GenerateAsync(clip, force: true);
+
+        Assert.Null(result);
+        Assert.Equal("old-cover", await File.ReadAllTextAsync(existing));
+        Assert.False(File.Exists(existing + ".tmp.jpg"));
+    }
+
+    [Fact]
     public void PickTime_StaysInsideShortClips()
     {
         Assert.Equal(1, ThumbnailService.PickTime(TimeSpan.FromSeconds(30)).TotalSeconds, 3);
