@@ -2,6 +2,8 @@
 
 > Capture the wave.
 
+**Site: https://marlonvitorinoo.github.io/clipwave/**
+
 Clipwave é um app desktop **nativo Windows** (C#/.NET + WPF) para **capturar, auto-clipar, organizar e editar clipes de gameplay** em um só lugar. A inspiração é a categoria de apps como o Medal.tv, mas todo o código é original.
 
 A fundação nativa está de pé: shell WPF com tema próprio, navegação MVVM, biblioteca, configurações e armazenamento local-first. A captura também: replay buffer em disco, auto-clip por áudio e por eventos de jogo, atalhos globais e bandeja do sistema.
