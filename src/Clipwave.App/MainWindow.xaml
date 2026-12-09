@@ -190,6 +190,11 @@
                         <TranslateTransform Y="0" />
                     </ContentControl.RenderTransform>
                 </ContentControl>
+
+                <!-- update offer/progress card, above the page -->
+                <controls:UpdateBanner Grid.Row="1"
+                                       DataContext="{Binding Updates}"
+                                       Panel.ZIndex="20" />
             </Grid>
 
             <controls:ToastHost Grid.Column="1"

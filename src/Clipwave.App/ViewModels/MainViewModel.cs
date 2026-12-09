@@ -33,6 +33,7 @@ public partial class MainViewModel : ObservableObject
         GamesViewModel games,
         EditorViewModel editor,
         SettingsViewModel settings,
+        UpdateCoordinator updates,
         IStorageRelocationService storage,
         StorageWorkflow storageWorkflow)
     {
@@ -43,6 +44,7 @@ public partial class MainViewModel : ObservableObject
         _storageWorkflow = storageWorkflow;
         State = state;
         Notifications = notifications;
+        Updates = updates;
         _clipsPath = storage.ClipsDirectory;
         _storageUsageLabel = UsageLabel();
 
@@ -82,6 +84,8 @@ public partial class MainViewModel : ObservableObject
     public AppState State { get; }
 
     public NotificationService Notifications { get; }
+
+    public UpdateCoordinator Updates { get; }
 
     [ObservableProperty]
     private NavItem? _selectedNav;

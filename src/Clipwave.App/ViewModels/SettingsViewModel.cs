@@ -20,6 +20,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly IStorageRelocationService _storage;
     private readonly StorageWorkflow _storageWorkflow;
     private readonly CaptureCoordinator _capture;
+    private readonly UpdateCoordinator _updates;
     private bool _isSaving;
 
     public SettingsViewModel(
@@ -30,7 +31,8 @@ public partial class SettingsViewModel : ObservableObject
         OnboardingViewModel onboarding,
         IStorageRelocationService storage,
         StorageWorkflow storageWorkflow,
-        CaptureCoordinator capture)
+        CaptureCoordinator capture,
+        UpdateCoordinator updates)
     {
         _settings = settings;
         _dialogs = dialogs;
@@ -40,6 +42,7 @@ public partial class SettingsViewModel : ObservableObject
         _storage = storage;
         _storageWorkflow = storageWorkflow;
         _capture = capture;
+        _updates = updates;
 
         FpsOptions = new[] { 30, 60, 120, 144 };
         CaptureModeOptions = CaptureSourcePresenter.ModeOptions;
@@ -78,6 +81,8 @@ public partial class SettingsViewModel : ObservableObject
     }
 
     public IReadOnlyList<int> FpsOptions { get; }
+
+    public UpdateCoordinator Updates => _updates;
 
     public IReadOnlyList<CaptureModeOption> CaptureModeOptions { get; }
 
@@ -188,6 +193,12 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _pendingRestart;
 
+    [ObservableProperty]
+    private bool _autoCheckUpdates = true;
+
+    [ObservableProperty]
+    private string _updateFeedUrl = "";
+
     partial void OnBitrateMbpsChanged(int value) => OnPropertyChanged(nameof(BitrateLabel));
 
     partial void OnBufferSecondsChanged(int value) => OnPropertyChanged(nameof(BufferLabel));
@@ -238,6 +249,37 @@ public partial class SettingsViewModel : ObservableObject
 
     [RelayCommand]
     private void ClearToken() => EventApiToken = "";
+
+    [RelayCommand]
+    private async Task CheckForUpdates()
+    {
+        var feed = UpdateFeedUrl?.Trim() ?? "";
+        if (feed.Length == 0)
+        {
+            _notifications.Notify("Cole o endereço do feed de atualizações.", ToastKind.Warning);
+            return;
+        }
+
+        if (!Uri.TryCreate(feed, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            _notifications.Notify("Feed inválido: use uma URL http(s) completa.", ToastKind.Error);
+            return;
+        }
+
+        try
+        {
+            // Checking right away saves what is on screen, so the URL typed here is the one used.
+            _settings.Patch(new { updates = new { autoCheck = AutoCheckUpdates, feedUrl = feed } });
+        }
+        catch (ArgumentException error)
+        {
+            _notifications.Notify($"Não foi possível salvar: {error.Message}", ToastKind.Error);
+            return;
+        }
+
+        await _updates.CheckAsync(manual: true);
+    }
 
     [RelayCommand]
     private void Discard()
@@ -412,6 +454,12 @@ public partial class SettingsViewModel : ObservableObject
                 saveClip = SaveHotkey.Trim().ToUpperInvariant(),
                 toggleBuffer = BufferHotkey.Trim().ToUpperInvariant(),
                 toggleAutoClip = AutoClipHotkey.Trim().ToUpperInvariant()
+            },
+            updates = new
+            {
+                autoCheck = AutoCheckUpdates,
+                feedUrl = UpdateFeedUrl.Trim(),
+                channel = _settings.Current.Updates.Channel
             }
         };
         return true;
@@ -451,6 +499,10 @@ public partial class SettingsViewModel : ObservableObject
         BufferHotkey = settings.Hotkeys.ToggleBuffer;
         AutoClipHotkey = settings.Hotkeys.ToggleAutoClip;
         UpdateHotkeyHint();
+
+        AutoCheckUpdates = settings.Updates.AutoCheck;
+        UpdateFeedUrl = settings.Updates.FeedUrl;
+
         RefreshStorageUsage();
     }
 

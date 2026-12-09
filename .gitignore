@@ -14,6 +14,7 @@ TestResults/
 tools/
 artifacts/
 publish/
+dist/
 
 # misc
 *.log
