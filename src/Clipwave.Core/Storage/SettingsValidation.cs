@@ -1,4 +1,5 @@
 using Clipwave.Core.Models;
+using Clipwave.Core.Updates;
 
 namespace Clipwave.Core.Storage;
 
@@ -58,6 +59,24 @@ public static class SettingsValidation
         if (settings.Ui.Language is not ("pt-BR" or "en"))
         {
             throw new ArgumentException("ui.language must be pt-BR or en");
+        }
+
+        var updates = settings.Updates;
+        if (updates.Channel is not "stable")
+        {
+            throw new ArgumentException("updates.channel must be stable");
+        }
+
+        if (!string.IsNullOrWhiteSpace(updates.FeedUrl) &&
+            (!Uri.TryCreate(updates.FeedUrl.Trim(), UriKind.Absolute, out var feed) ||
+             (feed.Scheme != Uri.UriSchemeHttp && feed.Scheme != Uri.UriSchemeHttps)))
+        {
+            throw new ArgumentException("updates.feedUrl must be an absolute http(s) URL or empty");
+        }
+
+        if (!string.IsNullOrWhiteSpace(updates.SkippedVersion) && !UpdateVersion.TryParse(updates.SkippedVersion, out _))
+        {
+            throw new ArgumentException("updates.skippedVersion must be a valid version or empty");
         }
     }
 }

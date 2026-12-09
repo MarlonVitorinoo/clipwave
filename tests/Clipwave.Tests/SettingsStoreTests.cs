@@ -182,4 +182,48 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal("auto", reset.Capture.CaptureMode);
         Assert.Null(reset.Capture.PreferredSourceId);
     }
+
+    [Fact]
+    public void Updates_Defaults_Are_Applied()
+    {
+        var updates = NewStore().Current.Updates;
+
+        Assert.True(updates.AutoCheck);
+        Assert.Equal("", updates.FeedUrl);
+        Assert.Equal("stable", updates.Channel);
+        Assert.Equal("", updates.SkippedVersion);
+    }
+
+    [Fact]
+    public void Updates_Round_Trip()
+    {
+        var store = NewStore();
+        store.Patch(new
+        {
+            updates = new
+            {
+                autoCheck = false,
+                feedUrl = "https://api.github.com/repos/japaflowstudio/clipwave",
+                skippedVersion = "0.3.0"
+            }
+        });
+
+        var updates = NewStore().Current.Updates;
+
+        Assert.False(updates.AutoCheck);
+        Assert.Equal("https://api.github.com/repos/japaflowstudio/clipwave", updates.FeedUrl);
+        Assert.Equal("0.3.0", updates.SkippedVersion);
+        Assert.Equal("stable", updates.Channel);
+    }
+
+    [Fact]
+    public void Updates_Reject_Invalid_Feed_Url_And_Channel()
+    {
+        var store = NewStore();
+
+        Assert.Throws<ArgumentException>(() => store.Patch(new { updates = new { feedUrl = "not a url" } }));
+        Assert.Throws<ArgumentException>(() => store.Patch(new { updates = new { channel = "nightly" } }));
+        Assert.Throws<ArgumentException>(() => store.Patch(new { updates = new { skippedVersion = "abc" } }));
+        Assert.Equal("", store.Current.Updates.FeedUrl);
+    }
 }

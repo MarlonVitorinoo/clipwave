@@ -8,6 +8,7 @@ using Clipwave.Core.Editing.Playback;
 using Clipwave.Core.Editing.Render;
 using Clipwave.Core.Logging;
 using Clipwave.Core.Storage;
+using Clipwave.Core.Updates;
 using Microsoft.Extensions.DependencyInjection;
 using System.IO;
 
@@ -41,6 +42,9 @@ public partial class App : Application
             }
 
             window.Show();
+
+            // Update check runs in the background after the shell is up; it never blocks startup.
+            _ = _services.GetRequiredService<UpdateCoordinator>().CheckAsync(manual: false);
 
             var capture = _services.GetRequiredService<CaptureCoordinator>();
             _tray = new TrayService(capture, ShowMainWindow, () => Shutdown());
@@ -147,6 +151,10 @@ public partial class App : Application
             Path.Combine(paths.Cache, "playback")));
         services.AddSingleton<StorageWorkflow>();
         services.AddSingleton<CaptureCoordinator>();
+
+        // Updates: the Core service is headless; the coordinator owns the WPF flow and banner state.
+        services.AddSingleton(sp => new UpdateService(sp.GetRequiredService<AppPaths>()));
+        services.AddSingleton<UpdateCoordinator>();
 
         services.AddSingleton<HomeViewModel>();
         services.AddSingleton<LibraryViewModel>();

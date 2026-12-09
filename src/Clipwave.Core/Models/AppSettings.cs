@@ -68,6 +68,17 @@ public sealed class PrivacySettings
     public string? EventApiToken { get; set; }
 }
 
+public sealed class UpdateSettings
+{
+    public bool AutoCheck { get; set; } = true;
+    /// <summary>GitHub-compatible API base, e.g. <c>https://api.github.com/repos/owner/repo</c>. Empty disables checks.</summary>
+    public string FeedUrl { get; set; } = "";
+    /// <summary>Only "stable" is honoured today (the latest release).</summary>
+    public string Channel { get; set; } = "stable";
+    /// <summary>A version the user chose to ignore; suppressed for automatic checks.</summary>
+    public string SkippedVersion { get; set; } = "";
+}
+
 public sealed class AppSettings
 {
     public CaptureSettings Capture { get; set; } = new();
@@ -78,6 +89,7 @@ public sealed class AppSettings
     public HotkeySettings Hotkeys { get; set; } = new();
     public UiSettings Ui { get; set; } = new();
     public PrivacySettings Privacy { get; set; } = new();
+    public UpdateSettings Updates { get; set; } = new();
 
     public static AppSettings CreateDefault() => new();
 }
