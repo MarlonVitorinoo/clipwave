@@ -402,6 +402,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
     linear-gradient(180deg, #14111E, #100D17);
 }
 .shot-hero .shot-art { aspect-ratio: 16 / 9; }
+.shot-img { display: block; width: 100%; height: auto; }
 .gallery-grid .shot-art { aspect-ratio: 16 / 10; }
 .shot-wide .shot-art { aspect-ratio: 1004 / 360; }
 
