@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0B0A10">
+  <title>Clipwave · Capture o momento. O clipe é seu.</title>
+  <meta name="description" content="Clipwave: capture, auto-clipe, organize e edite clipes de gameplay no Windows. Replay buffer, biblioteca por jogo e editor multi-trilha. 100% local, sem conta. Open source MIT.">
+  <link rel="canonical" href="https://marlonvitorinoo.github.io/clipwave/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Clipwave">
+  <meta property="og:title" content="Clipwave · Capture o momento. O clipe é seu.">
+  <meta property="og:description" content="Captura, auto-clip, biblioteca e editor de gameplay no Windows. Local-first, sem conta. Open source MIT.">
+  <meta property="og:url" content="https://marlonvitorinoo.github.io/clipwave/">
+  <meta property="og:image" content="https://marlonvitorinoo.github.io/clipwave/screenshots/redesign-home.png">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%238B5CF6'/%3E%3Cpath d='M6.5 19.5c2.6 0 2.6-8 5.2-8s2.6 10 5.2 10 2.6-7 5.2-7 2.6 4 3.4 4' fill='none' stroke='white' stroke-width='2.3' stroke-linecap='round'/%3E%3C/svg%3E">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="site.css">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Clipwave",
+    "operatingSystem": "Windows 10, Windows 11",
+    "applicationCategory": "MultimediaApplication",
+    "author": { "@type": "Person", "name": "Marlon Vitorino" },
+    "license": "https://opensource.org/license/mit",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "BRL" },
+    "downloadUrl": "https://github.com/MarlonVitorinoo/clipwave/releases/latest",
+    "url": "https://marlonvitorinoo.github.io/clipwave/"
+  }
+  </script>
+</head>
+<body id="top">
+
+  <a class="skip-link" href="#main">Pular para o conteúdo</a>
+
+  <!-- sprite de marca: símbolo oficial do Clipwave (quadrado gradiente + onda) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="gBrand" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#8B5CF6"/>
+        <stop offset=".55" stop-color="#C84B9B"/>
+        <stop offset="1" stop-color="#F45C9A"/>
+      </linearGradient>
+      <linearGradient id="gWave" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#5EEAD4"/>
+        <stop offset=".5" stop-color="#8B5CF6"/>
+        <stop offset="1" stop-color="#F45C9A"/>
+      </linearGradient>
+    </defs>
+    <symbol id="i-logo" viewBox="0 0 32 32">
+      <rect x=".5" y=".5" width="31" height="31" rx="9" fill="url(#gBrand)"/>
+      <path d="M6.5 19.5c2.6 0 2.6-8 5.2-8s2.6 10 5.2 10 2.6-7 5.2-7 2.6 4 3.4 4" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/>
+    </symbol>
+  </svg>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="Clipwave, início">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-logo"/></svg>
+        <span class="brand-word">clipwave</span>
+      </a>
+      <nav aria-label="Principal" class="site-nav">
+        <a href="#recursos">Recursos</a>
+        <a href="#telas">Telas</a>
+        <a href="#instalar">Instalar</a>
+        <a class="nav-github" href="https://github.com/MarlonVitorinoo/clipwave" aria-label="Clipwave no GitHub">
+          <svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.5 2 2 6.6 2 12.2c0 4.5 2.9 8.3 6.8 9.6.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.4-3.4-1.4-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.4 9.4 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.8-4.6 5 .4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5a10.2 10.2 0 0 0 6.8-9.6C22 6.6 17.5 2 12 2z"/></svg>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <!-- HERO -->
+    <section class="hero" aria-labelledby="hero-title">
+      <svg class="hero-wave" viewBox="0 0 600 240" fill="none" aria-hidden="true" preserveAspectRatio="none">
+        <path d="M-20 172C60 172 60 96 140 96s80 112 160 112 80-132 160-132 80 92 160 92" stroke="url(#gWave)" stroke-width="1.4" opacity=".55"/>
+        <path d="M-20 190C60 190 60 128 140 128s80 94 160 94 80-104 160-104 80 74 160 74" stroke="url(#gWave)" stroke-width="1" opacity=".25"/>
+      </svg>
+      <div class="container hero-inner">
+        <svg class="hero-mark" viewBox="0 0 32 32" role="img" aria-label="Clipwave"><use href="#i-logo"/></svg>
+        <h1 id="hero-title">Capture o momento.<br><span class="grad-text">O clipe é seu.</span></h1>
+        <p class="hero-sub">Captura, auto-clip, biblioteca e editor de gameplay no mesmo app. Nativo no Windows e 100% local: sem conta, sem nuvem.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/MarlonVitorinoo/clipwave/releases/latest">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19.5h14"/></svg>
+            Baixar para Windows
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/MarlonVitorinoo/clipwave">
+            <svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.5 2 2 6.6 2 12.2c0 4.5 2.9 8.3 6.8 9.6.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.4-3.4-1.4-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.4 9.4 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.8-4.6 5 .4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5a10.2 10.2 0 0 0 6.8-9.6C22 6.6 17.5 2 12 2z"/></svg>
+            ver no GitHub
+          </a>
+        </div>
+        <ul class="badges" aria-label="Compatibilidade e licença">
+          <li>Windows 10+</li>
+          <li>x64</li>
+          <li>Open source · MIT</li>
+          <li class="badge-local">Local-first</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- RECURSOS -->
+    <section id="recursos" class="section" aria-labelledby="recursos-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">Recursos</p>
+          <h2 id="recursos-title">Da captura ao MP4, sem sair do app</h2>
+          <p class="section-sub">O Clipwave foi feito para o momento passar rápido: ele grava antes, entende o jogo e organiza o acervo por você.</p>
+        </div>
+        <div class="feature-grid">
+
+          <article class="feature">
+            <span class="feature-icon" aria-hidden="true">
+              <svg class="ficon" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M19.5 12a7.5 7.5 0 0 1-13 5.1"/><path d="M17.8 3.6v3.6h-3.6"/><path d="M6.2 20.4v-3.6h3.6"/></svg>
+            </span>
+            <h3>Replay buffer</h3>
+            <p>Grava em loop em segundo plano e salva só os últimos segundos. O clipe já existe quando o momento acontece.</p>
+          </article>
+
+          <article class="feature">
+            <span class="feature-icon" aria-hidden="true">
+              <svg class="ficon" viewBox="0 0 24 24"><path d="M3 12h2.4l1.6-5.2 2.6 10.4 2-8 1.6 4.4 1.8-2.6H21"/></svg>
+            </span>
+            <h3>Auto-clip</h3>
+            <p>Picos de áudio ou eventos do jogo disparam o clipe sozinhos. Você só revisa depois.</p>
+          </article>
+
+          <article class="feature">
+            <span class="feature-icon" aria-hidden="true">
+              <svg class="ficon" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="12" rx="2"/><path d="M9 21h6M12 17v4"/><path d="m10.5 8.8 4 2.7-4 2.7z"/></svg>
+            </span>
+            <h3>Jogo em primeiro plano</h3>
+            <p>Detecta o jogo ativo e nomeia a captura. Sem escolher janela na mão a cada partida.</p>
+          </article>
+
+          <article class="feature">
+            <span class="feature-icon" aria-hidden="true">
+              <svg class="ficon" viewBox="0 0 24 24"><rect x="3.5" y="4" width="7.5" height="7" rx="1.5"/><rect x="13" y="4" width="7.5" height="7" rx="1.5"/><rect x="3.5" y="13" width="7.5" height="7" rx="1.5"/><rect x="13" y="13" width="7.5" height="7" rx="1.5"/></svg>
+            </span>
+            <h3>Biblioteca por jogo</h3>
+            <p>Filtros, busca e thumbnails reais. Cada clipe mostra o jogo, o FPS e a qualidade da captura.</p>
+          </article>
+
+          <article class="feature">
+            <span class="feature-icon" aria-hidden="true">
+              <svg class="ficon" viewBox="0 0 24 24"><path d="M3 7h18M3 12h18M3 17h18"/><path d="M14.5 3.5v17"/><rect x="12.8" y="3" width="3.4" height="3" rx="1" fill="currentColor" stroke="none"/></svg>
+            </span>
+            <h3>Editor multi-trilha</h3>
+            <p>Vídeo, efeitos, texto e áudio separado em trilhas. Corte, ajuste e exporte em MP4.</p>
+          </article>
+
+          <article class="feature">
+            <span class="feature-icon" aria-hidden="true">
+              <svg class="ficon" viewBox="0 0 24 24"><path d="M8.2 8h7.6a4.5 4.5 0 0 1 4.4 3.6l.7 3.6a2.7 2.7 0 0 1-4.8 2.1L14.8 16H9.2L7.9 17.3a2.7 2.7 0 0 1-4.8-2.1l.7-3.6A4.5 4.5 0 0 1 8.2 8z"/><path d="M8 10.8v3M6.5 12.3h3"/><circle cx="16" cy="11.5" r=".9" fill="currentColor" stroke="none"/><circle cx="18" cy="13.5" r=".9" fill="currentColor" stroke="none"/></svg>
+            </span>
+            <h3>Aba Jogos</h3>
+            <p>O acervo agrupado por jogo, com contagem de clipes e atalho direto para cada biblioteca.</p>
+          </article>
+
+          <article class="feature">
+            <span class="feature-icon" aria-hidden="true">
+              <svg class="ficon" viewBox="0 0 24 24"><path d="M20.5 11.5a8.5 8.5 0 1 1-2.4-5.7"/><path d="M20.8 3.2v4.6h-4.6"/></svg>
+            </span>
+            <h3>Auto-update</h3>
+            <p>Avisa, baixa e reinicia quando sai versão nova. Sem reinstalar na mão.</p>
+          </article>
+
+          <article class="feature feature-local">
+            <span class="feature-icon" aria-hidden="true">
+              <svg class="ficon" viewBox="0 0 24 24"><path d="M12 3 19 5.8v5.4c0 4.3-3 7.8-7 9.3-4-1.5-7-5-7-9.3V5.8z"/><path d="m9 11.8 2.2 2.2 3.8-4.2"/></svg>
+            </span>
+            <h3>100% local, sem conta</h3>
+            <p>Clipes, thumbnails, logs e ajustes ficam na sua máquina. Nada de login ou nuvem.</p>
+          </article>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- TELAS -->
+    <section id="telas" class="section" aria-labelledby="telas-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">Telas</p>
+          <h2 id="telas-title">Por dentro do Clipwave</h2>
+          <p class="section-sub">Tema Midnight Wave, interface nativa em WPF. Nada de navegador disfarçado de app.</p>
+        </div>
+
+        <figure class="shot shot-hero">
+          <img src="screenshots/redesign-home.png" width="1920" height="1080" loading="lazy"
+               alt="Tela inicial do Clipwave: dial do replay buffer, indicadores de captura e clipes recentes na tema escura Midnight Wave">
+          <figcaption>Início · buffer de replay e clipes recentes</figcaption>
+        </figure>
+
+        <div class="gallery-grid">
+          <figure class="shot">
+            <img src="screenshots/library.png" width="1280" height="820" loading="lazy"
+                 alt="Biblioteca de clipes do Clipwave com grade de thumbnails, chips de filtro e busca">
+            <figcaption>Biblioteca</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="screenshots/editor-timeline.png" width="1004" height="360" loading="lazy"
+                 alt="Editor do Clipwave com player de vídeo e linha do tempo mostrando o waveform de áudio">
+            <figcaption>Editor · linha do tempo</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="screenshots/editor-properties.png" width="1280" height="820" loading="lazy"
+                 alt="Editor do Clipwave com painel de propriedades, ações de corte e exportação">
+            <figcaption>Editor · propriedades</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="screenshots/games.png" width="1280" height="820" loading="lazy"
+                 alt="Aba Jogos do Clipwave com o acervo de clipes agrupado por jogo">
+            <figcaption>Jogos</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="screenshots/settings.png" width="1280" height="820" loading="lazy"
+                 alt="Ajustes do Clipwave: captura, auto-clip, áudio, armazenamento e atalhos globais">
+            <figcaption>Ajustes</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- INSTALAR -->
+    <section id="instalar" class="section" aria-labelledby="instalar-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">Instalar</p>
+          <h2 id="instalar-title">Como instalar</h2>
+          <p class="section-sub">Windows 10 ou 11, 64 bits. O pacote é self-contained: não precisa instalar o .NET.</p>
+        </div>
+
+        <div class="install-grid">
+          <div class="panel panel-steps">
+            <h3>Instalação em 3 passos</h3>
+            <ol class="steps">
+              <li>
+                <span class="step-num" aria-hidden="true">1</span>
+                <div><strong>Baixe o Setup</strong>
+                  <p>Pegue o <code>ClipwaveSetup-&lt;versão&gt;.exe</code> na página de releases. Há também o zip portátil.</p>
+                </div>
+              </li>
+              <li>
+                <span class="step-num" aria-hidden="true">2</span>
+                <div><strong>Execute o instalador</strong>
+                  <p>Instala por usuário em <code>%LOCALAPPDATA%\Clipwave</code>, sem precisar de admin. Cria atalhos no Menu Iniciar e a entrada de desinstalação.</p>
+                </div>
+              </li>
+              <li>
+                <span class="step-num" aria-hidden="true">3</span>
+                <div><strong>Abra o Clipwave</strong>
+                  <p>Na primeira execução, escolha o monitor, a pasta dos clipes e o tamanho do buffer.</p>
+                </div>
+              </li>
+            </ol>
+            <a class="btn btn-primary" href="https://github.com/MarlonVitorinoo/clipwave/releases/latest">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19.5h14"/></svg>
+              Baixar o Setup
+            </a>
+          </div>
+
+          <div class="side-col">
+            <div class="panel panel-note">
+              <h3>O SmartScreen pode avisar</h3>
+              <p>O Windows pode mostrar <strong>“O Windows protegeu o seu PC”</strong> porque o Clipwave ainda não tem assinatura de código. O arquivo vem do GitHub Releases oficial do projeto.</p>
+              <p>Para prosseguir com segurança: clique em <strong>Mais informações</strong> e depois em <strong>Executar assim mesmo</strong>.</p>
+              <p class="verify">Antes de rodar, confira o hash do arquivo baixado:</p>
+              <pre><code>Get-FileHash .\ClipwaveSetup-0.3.0.exe -Algorithm SHA256</code></pre>
+              <p class="hint">Ajuste a versão para a que você baixou e compare com o <code>.sha256</code> publicado no release.</p>
+            </div>
+
+            <div class="panel">
+              <h3>Requisitos</h3>
+              <ul class="checks">
+                <li>Windows 10 ou 11, 64 bits (x64)</li>
+                <li>GPU compatível com captura de tela</li>
+                <li>Não precisa do .NET instalado</li>
+                <li>Instalação por usuário, sem admin</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-row">
+      <a class="brand brand-small" href="#top" aria-label="Clipwave, início">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-logo"/></svg>
+        <span class="brand-word">clipwave</span>
+      </a>
+      <p>Criado por <strong>Marlon Vitorino</strong> · JapaFlow Studio</p>
+      <p class="footer-links">
+        <a href="https://github.com/MarlonVitorinoo/clipwave">GitHub</a>
+        <span aria-hidden="true">·</span>
+        <span>Licença MIT</span>
+      </p>
+    </div>
+  </footer>
+
+</body>
+</html>
