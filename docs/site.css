@@ -391,10 +391,41 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   background: var(--surface);
   box-shadow: var(--shadow-card);
 }
-.shot img {
-  width: 100%;
-  height: auto;
-  background: var(--bg);
+.shot-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgba(139, 92, 246, .16), transparent 62%),
+    radial-gradient(110% 80% at 88% 100%, rgba(244, 92, 154, .10), transparent 60%),
+    linear-gradient(180deg, #14111E, #100D17);
+}
+.shot-hero .shot-art { aspect-ratio: 16 / 9; }
+.gallery-grid .shot-art { aspect-ratio: 16 / 10; }
+.shot-wide .shot-art { aspect-ratio: 1004 / 360; }
+
+.shot-wave {
+  position: absolute;
+  left: -2%;
+  bottom: 8%;
+  width: 104%;
+  height: 62%;
+  opacity: .55;
+  pointer-events: none;
+}
+
+.shot-label {
+  position: relative;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: rgba(11, 10, 16, .6);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: .14em;
+  text-transform: uppercase;
 }
 .shot figcaption {
   padding: 10px 14px;
