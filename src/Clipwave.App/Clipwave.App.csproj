@@ -10,7 +10,8 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Clipwave.App</RootNamespace>
     <AssemblyName>Clipwave</AssemblyName>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
+    <ApplicationIcon>..\..\build\clipwave.ico</ApplicationIcon>
     <!-- ScreenRecorderLib ships arch-specific native interop; x64 is the supported desktop target. -->
     <Platform>x64</Platform>
     <PlatformTarget>x64</PlatformTarget>

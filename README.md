@@ -26,6 +26,15 @@ A fundação nativa está de pé: shell WPF com tema próprio, navegação MVVM,
 
 Detalhes de prioridade em [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## Baixar e instalar
+
+Baixe a versão mais recente em **[github.com/MarlonVitorinoo/clipwave/releases/latest](https://github.com/MarlonVitorinoo/clipwave/releases/latest)**.
+
+Requisitos: **Windows 10 ou 11, 64 bits (x64)**. O pacote é self-contained: não precisa instalar o .NET.
+
+- **Instalador** - `ClipwaveSetup-<versao>.exe`: instala em `%LOCALAPPDATA%\Clipwave` (por usuário, sem admin), com atalhos no Menu Iniciar, entrada de desinstalação e opção de abrir o app ao final.
+- **Portátil** - `clipwave-win-x64-<versao>.zip`: extraia onde quiser e rode `Clipwave.exe`; confira o `.sha256` ao lado antes de usar.
+
 ## Stack
 
 | Camada | Tecnologia |
@@ -38,7 +47,7 @@ Detalhes de prioridade em [docs/ROADMAP.md](docs/ROADMAP.md).
 | Mídia | ffmpeg estático em `tools/ffmpeg` (baixado por script) |
 | Persistência | System.Text.Json (settings + índice de clipes) |
 | Testes | xUnit |
-| Empacotamento | MSIX/WiX (a definir) |
+| Empacotamento | Inno Setup (instalador) + zip portátil |
 
 ## Comandos
 
