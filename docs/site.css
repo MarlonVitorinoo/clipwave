@@ -235,7 +235,8 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   font-size: clamp(2.4rem, 6vw, 3.9rem);
   line-height: 1.02;
   letter-spacing: -.035em;
-  max-width: 14ch;
+  max-width: 20ch;
+  text-wrap: balance;
 }
 
 .grad-text {
@@ -311,6 +312,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   font-size: clamp(1.6rem, 3.2vw, 2.15rem);
   line-height: 1.12;
   letter-spacing: -.025em;
+  text-wrap: balance;
 }
 .section-sub {
   margin-top: 12px;
@@ -375,10 +377,11 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 
 .gallery-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
   gap: 14px;
   margin-top: 14px;
 }
+.shot-wide { grid-column: 1 / -1; }
 
 .shot {
   margin: 0;
