@@ -31,6 +31,9 @@
                                 </LinearGradientBrush>
                             </Border.Background>
                         </Border>
+                        <Image Source="{Binding ThumbnailSource, ElementName=Root}"
+                               Stretch="UniformToFill"
+                               RenderOptions.BitmapScalingMode="HighQuality" />
                         <Path Data="{StaticResource IconWave}"
                               Fill="{StaticResource WaveGradient}"
                               Width="150"

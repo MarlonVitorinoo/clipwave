@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using Clipwave.Core.Models;
 
 namespace Clipwave.App.Controls;
@@ -18,6 +19,9 @@ public partial class ClipCard : UserControl
 
     public static readonly DependencyProperty DeleteCommandProperty =
         DependencyProperty.Register(nameof(DeleteCommand), typeof(ICommand), typeof(ClipCard), new PropertyMetadata(null));
+
+    public static readonly DependencyProperty ThumbnailSourceProperty =
+        DependencyProperty.Register(nameof(ThumbnailSource), typeof(ImageSource), typeof(ClipCard), new PropertyMetadata(null));
 
     public ClipCard() => InitializeComponent();
 
@@ -43,5 +47,12 @@ public partial class ClipCard : UserControl
     {
         get => (ICommand?)GetValue(DeleteCommandProperty);
         set => SetValue(DeleteCommandProperty, value);
+    }
+
+    /// <summary>Optional cover image; the gradient placeholder stays when it is null.</summary>
+    public ImageSource? ThumbnailSource
+    {
+        get => (ImageSource?)GetValue(ThumbnailSourceProperty);
+        set => SetValue(ThumbnailSourceProperty, value);
     }
 }

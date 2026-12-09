@@ -247,6 +247,25 @@ public sealed class ClipStore : IClipStore
         }
     }
 
+    public string GetGameFolderPath(string? game)
+    {
+        string folder;
+        lock (_gate)
+        {
+            // Same resolution as Add: reuse the casing of an existing folder when there is one.
+            folder = ResolveGameFolder(NormalizeGame(game));
+        }
+
+        var root = Path.GetFullPath(_options.ClipsDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var full = Path.GetFullPath(Path.Combine(root, folder));
+        if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"game folder escapes the clips directory: {game}");
+        }
+
+        return full;
+    }
+
     public ClipMeta Update(string id, ClipUpdate patch)
     {
         ClipMeta clip;

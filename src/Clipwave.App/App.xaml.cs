@@ -150,6 +150,7 @@ public partial class App : Application
 
         services.AddSingleton<HomeViewModel>();
         services.AddSingleton<LibraryViewModel>();
+        services.AddSingleton<GamesViewModel>();
         services.AddSingleton<EditorViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<OnboardingViewModel>();

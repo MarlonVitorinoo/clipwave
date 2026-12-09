@@ -30,6 +30,7 @@ public partial class MainViewModel : ObservableObject
         DialogService dialogs,
         HomeViewModel home,
         LibraryViewModel library,
+        GamesViewModel games,
         EditorViewModel editor,
         SettingsViewModel settings,
         IStorageRelocationService storage,
@@ -50,7 +51,7 @@ public partial class MainViewModel : ObservableObject
             new("Início", LoadIcon("IconHome"), home),
             new("Biblioteca", LoadIcon("IconLibrary"), library),
             new("Editor", LoadIcon("IconEditor"), editor),
-            new("Jogos", LoadIcon("IconGames"), null, Enabled: false),
+            new("Jogos", LoadIcon("IconGames"), games),
             new("Ajustes", LoadIcon("IconSettings"), settings)
         };
 
@@ -105,6 +106,7 @@ public partial class MainViewModel : ObservableObject
         {
             HomeViewModel => "Início",
             LibraryViewModel => "Biblioteca",
+            GamesViewModel => "Jogos",
             EditorViewModel => "Editor",
             SettingsViewModel => "Ajustes",
             OnboardingViewModel => "Boas-vindas",
