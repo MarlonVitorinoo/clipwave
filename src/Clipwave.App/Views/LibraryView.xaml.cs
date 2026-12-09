@@ -36,6 +36,8 @@ public partial class LibraryView : UserControl
         vm.SeekRequested += SeekTo;
         vm.CloseMediaRequested += CloseMedia;
         vm.PropertyChanged += OnVmPropertyChanged;
+        // A clip opened from another view can already have its media ready before this view exists.
+        ApplyMedia(vm.MediaUri);
         _timer.Start();
     }
 
@@ -69,12 +71,17 @@ public partial class LibraryView : UserControl
             return;
         }
 
+        ApplyMedia(_vm.MediaUri);
+    }
+
+    private void ApplyMedia(Uri? uri)
+    {
         Player.Stop();
         Player.Close();
         PlayerMessage.Text = "";
-        if (_vm.MediaUri is { } uri)
+        if (uri is { } source)
         {
-            Player.Source = uri;
+            Player.Source = source;
             // LoadedBehavior=Manual: the media only opens once Play() is called.
             Player.Play();
         }

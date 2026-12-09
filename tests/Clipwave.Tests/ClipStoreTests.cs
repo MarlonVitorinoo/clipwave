@@ -161,6 +161,30 @@ public sealed class ClipStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task GetGameFolderPath_StaysInsideClipsDirectory()
+    {
+        var store = NewStore();
+        var clip = await Add(store, "Valorant");
+        var root = Path.GetFullPath(store.ClipsDirectory);
+
+        Assert.Equal(
+            Path.GetDirectoryName(Path.Combine(root, clip.FileName)),
+            store.GetGameFolderPath("valorant"));
+        Assert.Equal(Path.Combine(root, ClipMeta.UnnamedGame), store.GetGameFolderPath(null));
+
+        // Traversal text is sanitized into a leaf folder: the result never leaves the clips root.
+        foreach (var game in new[] { "..\\..\\Windows", "../..", "C:\\Windows", "..", "CON" })
+        {
+            var path = store.GetGameFolderPath(game);
+            Assert.StartsWith(root + Path.DirectorySeparatorChar, path);
+            Assert.Equal(root, Path.GetDirectoryName(path));
+        }
+
+        // Resolving a folder must not create it: only revealing or saving does.
+        Assert.False(Directory.Exists(store.GetGameFolderPath("Ghost")));
+    }
+
+    [Fact]
     public async Task ListGames_ReturnsDistinctSortedNonEmptyGames()
     {
         var store = NewStore();

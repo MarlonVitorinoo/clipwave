@@ -18,6 +18,9 @@ public interface IClipStore
     /// <summary>Distinct non-empty game names, case-insensitive, sorted.</summary>
     IReadOnlyList<string> ListGames();
 
+    /// <summary>Absolute folder of a game's clips (not created); always inside <see cref="ClipsDirectory"/>.</summary>
+    string GetGameFolderPath(string? game);
+
     ClipMeta Update(string id, ClipUpdate patch);
 
     /// <summary>Atomically rewrites a clip's media file (trim replace) and refreshes size/duration.</summary>
