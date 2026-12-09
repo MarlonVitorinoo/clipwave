@@ -2,14 +2,18 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Name="Root">
-    <Border Padding="9,4"
-            CornerRadius="999"
+    <!-- Compact capture chip: a 7 px dot, a short label and a slow pulse while the buffer records. -->
+    <Border Height="26"
+            Padding="11,0"
+            CornerRadius="7"
             BorderThickness="1"
-            ToolTip="Estado da captura">
+            VerticalAlignment="Center"
+            ToolTip="Estado da captura"
+            AutomationProperties.Name="{Binding Label, ElementName=Root}">
         <Border.Style>
             <Style TargetType="Border">
-                <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
-                <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+                <Setter Property="Background" Value="{StaticResource WhiteWash}" />
+                <Setter Property="BorderBrush" Value="Transparent" />
                 <Style.Triggers>
                     <DataTrigger Binding="{Binding IsRecording, ElementName=Root}" Value="True">
                         <Setter Property="Background" Value="{StaticResource CoralWash}" />
@@ -18,51 +22,52 @@
                 </Style.Triggers>
             </Style>
         </Border.Style>
-        <StackPanel Orientation="Horizontal">
-            <Grid Width="10" Height="10" VerticalAlignment="Center">
-                <Ellipse Width="10" Height="10" Fill="{StaticResource CoralBrush}">
-                    <Ellipse.Style>
-                        <Style TargetType="Ellipse">
-                            <Setter Property="Opacity" Value="0" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsRecording, ElementName=Root}" Value="True">
-                                    <DataTrigger.EnterActions>
-                                        <BeginStoryboard x:Name="Pulse">
-                                            <Storyboard RepeatBehavior="Forever" AutoReverse="True">
-                                                <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                                                 From="0"
-                                                                 To="0.55"
-                                                                 Duration="0:0:0.9" />
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </DataTrigger.EnterActions>
-                                    <DataTrigger.ExitActions>
-                                        <StopStoryboard BeginStoryboardName="Pulse" />
-                                    </DataTrigger.ExitActions>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Ellipse.Style>
-                </Ellipse>
-                <Ellipse Width="6" Height="6" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Ellipse.Style>
-                        <Style TargetType="Ellipse">
-                            <Setter Property="Fill" Value="{StaticResource CyanBrush}" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsRecording, ElementName=Root}" Value="True">
-                                    <Setter Property="Fill" Value="{StaticResource CoralBrush}" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Ellipse.Style>
-                </Ellipse>
-            </Grid>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Ellipse Width="7" Height="7" VerticalAlignment="Center">
+                <Ellipse.Style>
+                    <Style TargetType="Ellipse">
+                        <Setter Property="Fill" Value="{StaticResource CyanBrush}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Label, ElementName=Root}" Value="Pronto">
+                                <Setter Property="Fill" Value="{StaticResource MetaBrush}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsRecording, ElementName=Root}" Value="True">
+                                <Setter Property="Fill" Value="{StaticResource CoralBrush}" />
+                                <Setter Property="Effect">
+                                    <Setter.Value>
+                                        <DropShadowEffect BlurRadius="9" ShadowDepth="0" Opacity="0.65" Color="#FFFF6B6B" />
+                                    </Setter.Value>
+                                </Setter>
+                                <DataTrigger.EnterActions>
+                                    <BeginStoryboard x:Name="Pulse">
+                                        <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                             From="1"
+                                                             To="0.35"
+                                                             Duration="0:0:1.6">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <SineEase EasingMode="EaseInOut" />
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </DataTrigger.EnterActions>
+                                <DataTrigger.ExitActions>
+                                    <StopStoryboard BeginStoryboardName="Pulse" />
+                                </DataTrigger.ExitActions>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Ellipse.Style>
+            </Ellipse>
+
+            <!-- recording: REC only (no timecode binding exists yet) -->
             <TextBlock Text="REC"
-                       Margin="5,0,0,0"
+                       Margin="7,0,0,0"
                        FontFamily="{StaticResource MonoFont}"
-                       FontSize="9"
-                       FontWeight="Bold"
-                       Foreground="{StaticResource RecTextBrush}"
+                       FontSize="10.5"
+                       FontWeight="SemiBold"
+                       Foreground="{StaticResource CoralTextBrush}"
                        VerticalAlignment="Center">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
@@ -75,12 +80,24 @@
                     </Style>
                 </TextBlock.Style>
             </TextBlock>
+
+            <!-- idle: the buffer/ready label from the shell state, in muted ink -->
             <TextBlock Text="{Binding Label, ElementName=Root}"
-                       Margin="5,0,0,0"
+                       Margin="7,0,0,0"
                        FontSize="10.5"
                        FontWeight="SemiBold"
                        Foreground="{StaticResource MutedBrush}"
-                       VerticalAlignment="Center" />
+                       VerticalAlignment="Center">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsRecording, ElementName=Root}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
         </StackPanel>
     </Border>
 </UserControl>
