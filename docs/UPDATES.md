@@ -44,6 +44,8 @@ GitHub funciona (inclusive um servidor local nos testes):
 
 - `tag_name` é a versão (semver, com ou sem `v`).
 - O asset preferido é `clipwave-win-x64-<versao>.zip`; sem ele, o primeiro `.zip`.
+  O `ClipwaveSetup-<versao>.exe` (instalador Inno Setup) fica na mesma release para quem
+  instala pela primeira vez; o auto-update continua usando o zip portátil.
 - Verificação do pacote, em ordem: `digest: sha256:...` do asset; senão o asset
   `<zip>.sha256` (formato `sha256sum`); senão o app marca "sem verificação" e pede
   confirmação explícita antes de baixar.
@@ -51,11 +53,14 @@ GitHub funciona (inclusive um servidor local nos testes):
 ## Publicando uma versão
 
 1. Suba a versão em `src/Clipwave.App/Clipwave.App.csproj` (`<Version>0.3.0</Version>`).
+   O instalador lê a versão de `installer/clipwave.iss` (`AppVersion`) - mantenha as duas iguais.
 2. Rode `scripts/publish.ps1` (usa `scripts/env.ps1`; caches e saída nunca em C:).
    Gera `dist/clipwave-win-x64-<versao>.zip` e o `.sha256`.
-3. Crie a release no GitHub com a tag `v<versao>` e anexe os dois arquivos:
-   `gh release create v0.3.0 dist/clipwave-win-x64-0.3.0.zip dist/clipwave-win-x64-0.3.0.zip.sha256 --generate-notes`
-4. Usuários com feed configurado recebem a oferta na próxima abertura (ou em
+3. Compile o instalador: `Cache\inno\ISCC.exe installer\clipwave.iss` →
+   `dist/ClipwaveSetup-<versao>.exe` (entrada `%LOCALAPPDATA%\Clipwave`, por usuário, sem admin).
+4. Crie a release no GitHub com a tag `v<versao>` e anexe os três arquivos:
+   `gh release create v0.3.0 dist/ClipwaveSetup-0.3.0.exe dist/clipwave-win-x64-0.3.0.zip dist/clipwave-win-x64-0.3.0.zip.sha256 --title "Clipwave 0.3.0" --notes "..."`
+5. Usuários com feed configurado recebem a oferta na próxima abertura (ou em
    "Verificar atualizações").
 
 ## Como o app atualiza
@@ -77,6 +82,7 @@ perder o clipe em andamento. A contagem regressiva de 3 s pode ser cancelada.
 ## Limitações reais
 
 - O auto-update só funciona em instalação **portable/gravável** (ex.: `D:\Apps\Clipwave`).
-  Em `C:\Program Files` o `robocopy` falha por permissão; o app mostra o erro antes de tentar.
+  O instalador padrão usa `%LOCALAPPDATA%\Clipwave`, que é gravável - se você mudar para
+  `C:\Program Files`, o `robocopy` falha por permissão e o app mostra o erro antes de tentar.
 - O pacote substitui a pasta inteira: não edite arquivos da instalação manualmente.
 - Sem assinatura Authenticode do exe; a integridade do pacote depende do SHA-256 publicado.
